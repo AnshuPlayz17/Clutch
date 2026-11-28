@@ -16,6 +16,20 @@
 bun run reset
 ```
 
+## Open with the presenter intro
+
+Press **P** on the board (or open `http://localhost:8787/?intro`). Three slides — the problem, the idea, the payoff — then Enter drops you onto the live board. Use it for the first 20 seconds of the pitch.
+
+## What the judges should see (rubric)
+
+| Category | Where it shows |
+| - | - |
+| Technical execution (30) | Real VoiceOS → MCP tools → live board, three apps, one alert. The top bar's green pill counts **hands-free captures, 0 keystrokes, average speech-to-board time** — measured, not scripted. `bun test` and `bun run verify` both pass. |
+| Impact (25) | Fraud / AML / due-diligence analysts lose their reasoning when a case changes hands. Every string carries its quote, document and app, and **Brief** turns the board into a sourced write-up a manager can act on. |
+| Innovation (20) | Capture from apps with no API, by pointing and speaking; pattern detection over human judgments rather than scraped data. |
+| Design / UX (15) | One board, no forms. Setup checklist, evidence drawer, numbered evidence chain, alert lighting. |
+| Pitch (10) | Intro slides → three live captures → the loop lights up → evidence chain → brief. |
+
 ## 60-second version
 
 | Time | Action | Expected |
@@ -24,7 +38,7 @@ bun run reset
 | 0:08 | **Preview.** Hold the trigger, sweep over `Marcus James HALE` in the directors table: **"Larkspur's sole director — Marcus Hale."** | Confirmation card `Marcus Hale → sole director → Larkspur Holdings Ltd`. Say "yes". Hale's card drops in, the string draws to Larkspur, the ticker shows the words. |
 | 0:20 | **Excel.** Point at the INV-0419 row: **"Calder paid them two-forty for advisory on March third — I'm not sure it's legit, mark it suspected."** | Card shows `Calder Freight Inc → advisory fee → Larkspur Holdings Ltd`, Suspected, 240000 USD, 2026-03-03. "Yes". A dashed money string with a `$240,000 · Mar 3 ?` tag. |
 | 0:35 | **Browser.** Point at Hale's card: **"And he's Calder's CFO."** | The board dims, the loop glows, a light travels round it, the banner types **SELF-DEALING LOOP DETECTED**. The notch shows the loop widget and VoiceOS says the loop closed. |
-| 0:50 | "Three strings, three apps, every one sourced. Nothing uploaded, nothing typed." Click **View evidence chain**. | Drawer: three numbered hops, each with its quote, source, app and what was said. |
+| 0:50 | "Three strings, three apps, every one sourced. Nothing uploaded, nothing typed." Point at the green **hands-free · 0 keystrokes** pill, then click **View evidence chain**. | Drawer: three numbered hops, each with its quote, source, app and what was said. |
 
 The alert is marked *unconfirmed* because the payment is still suspected. That is deliberate and worth one sentence: the board does not overclaim.
 

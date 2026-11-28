@@ -15,28 +15,29 @@ A VoiceOS-native investigation board. Point at anything on your screen, say what
 
 ## Run it
 
-Prerequisite: [bun](https://bun.sh) ≥ 1.1.
+Prerequisite: [bun](https://bun.sh) ≥ 1.1 (`curl -fsSL https://bun.sh/install | bash`, then reopen Terminal).
+
+One-time setup. It installs everything, builds the board, writes bun's **absolute path** into the integration manifest (VoiceOS is a desktop app and does not see your Terminal's PATH) and verifies the integration:
 
 ```bash
-bun install
+bun run setup
 ```
 
-```bash
-bun run dev
-```
-
-Backend on http://localhost:8787, board on http://localhost:5173. The board opens on the pre-seeded Calder case. With no VoiceOS attached you can still add strings by typing (`⌘K`), which is also the proof that the board does not depend on VoiceOS to hold data.
-
-Single-port mode (what you want for a projector or a tunnel) — builds the web app and serves board + API + `/mcp` from :8787:
+Then run it:
 
 ```bash
 bun run start
 ```
 
+Open http://localhost:8787. A **Connect VoiceOS** checklist on the board ticks itself off as each link connects, and shows the exact folder to install. For development with hot reload, `bun run dev` serves the board on http://localhost:5173.
+
+The board opens The board opens on the pre-seeded Calder case. With no VoiceOS attached you can still add strings by typing (`⌘K`), which is also the proof that the board does not depend on VoiceOS to hold data.
+
 Other commands:
 
 | Command | What it does |
 | - | - |
+| `bun run setup` | Install, build, pin bun's path in the manifest, validate, verify |
 | `bun test` | Detector, resolution, trace, merge and undo tests, including the seed + the three demo captures |
 | `bun run verify` | Speaks MCP over stdio to `integration/server.ts` the way VoiceOS does; checks tools, cards, hooks |
 | `bun run manifest` | Regenerates `integration/voiceos.integration.json` from the live tool registrations |
@@ -49,10 +50,10 @@ Other commands:
 
 1. Install VoiceOS and start the Pro trial (free Agent Mode is capped at 25 sessions a week — not enough to rehearse).
 2. Settings → Agent Mode: turn on Agent Mode and **Point and ask about your screen**.
-3. `bun run dev` (or `bun run start`).
-4. Settings → Agent Mode → Integrations → **Install from folder** → pick `integration/`.
+3. `bun run setup` once, then `bun run start`.
+4. Settings → Agent Mode → Integrations → **Install from folder** → pick `integration/` (the checklist on the board shows the full path; click it to copy).
 5. In the integration's Configure panel: **RedString server URL** `http://localhost:8787`, **Active case** `calder`. Optional: **Public https URL** (a tunnel) so the case-brief link is shareable.
-6. The board's top bar turns to **VoiceOS connected** within two seconds. If it does not, open the integration's log view — the adapter logs to stderr.
+6. The board's top bar turns to **VoiceOS connected** within two seconds. If it does not: open the integration's log view (the adapter logs to stderr), and re-run `bun run setup` so the manifest has bun's absolute path, then press **Reload** in VoiceOS.
 7. On the integration's detail page, turn **Asks first** off for *Pin an entity*; leave it on for *Add a string* so the editable card shows once in the demo.
 
 After editing anything in `integration/`, press **Reload**. If you have the SDK, also run the official `bunx @voiceos/integration-sdk validate integration/voiceos.integration.json`.

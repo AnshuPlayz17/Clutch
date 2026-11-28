@@ -4,6 +4,7 @@
   "version": "0.1.0",
   "workspaces": ["apps/*", "integration"],
   "scripts": {
+    "setup": "bun scripts/setup.ts",
     "dev": "bash scripts/dev.sh",
     "server": "bun --watch apps/server/src/index.ts",
     "web": "cd apps/web && bun run dev",

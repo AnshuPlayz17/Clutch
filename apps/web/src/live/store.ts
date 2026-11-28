@@ -15,7 +15,8 @@ interface State {
   listening: { until: number; transcript?: string; app?: string; replay?: boolean } | null;
   newEntities: Record<string, number>; newEdges: Record<string, number>; cuts: CutEdge[]; ghosts: MergeGhost[];
   camera: { ids: string[]; nonce: number } | null; lastInteraction: number; toast: { text: string; tone: 'info' | 'bad'; nonce: number } | null;
-  paletteOpen: boolean; replayUntil: number;
+  paletteOpen: boolean; replayUntil: number; introOpen: boolean;
+  integrationPath: string | null; heardVoice: boolean;
   set: (p: Partial<State>) => void;
   select: (s: Selection) => void;
   showAlert: (id: string | null) => void;
@@ -30,7 +31,8 @@ export const useBoard = create<State>((set, get) => ({
   adapterSeenAt: null, adapterConnected: false, sse: 'connecting',
   selection: null, activeAlertId: null, bannerAlertId: null, trace: null,
   focus: { filter: 'all', depth: 1 }, highlight: null, listening: null,
-  newEntities: {}, newEdges: {}, cuts: [], ghosts: [], camera: null, lastInteraction: 0, toast: null, paletteOpen: false, replayUntil: 0,
+  newEntities: {}, newEdges: {}, cuts: [], ghosts: [], camera: null, lastInteraction: 0, toast: null, paletteOpen: false, replayUntil: 0, introOpen: new URLSearchParams(location.search).has('intro'),
+  integrationPath: null, heardVoice: false,
   set: (p) => set(p),
   select: (selection) => set({ selection }),
   showAlert: (id) => {

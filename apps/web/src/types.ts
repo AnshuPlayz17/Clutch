@@ -5,7 +5,7 @@ export interface Entity { id: string; name: string; type: EntityType; aliases: s
 export interface Edge { id: string; from: string; to: string; relation: Relation; label?: string; amount?: number; currency?: string; date?: string; confidence: 'confirmed' | 'suspected'; evidence: Evidence[]; createdAt: string; seeded: boolean }
 export interface Flag { id: string; targetId: string; note: string; evidence?: Evidence; createdAt: string }
 export interface Alert { id: string; kind: 'self_dealing_loop' | 'round_trip' | 'shared_footprint'; severity: 'high' | 'medium'; title: string; summary: string; entityIds: string[]; edgeIds: string[]; totalAmount?: number; currency?: string; spanDays?: number; unconfirmed: boolean; createdAt: string; acknowledged?: boolean }
-export interface Capture { id: string; turnId?: string; transcript?: string; frontmostApp?: string; tool?: string; resultSummary?: string; response?: string; at: string; undone?: boolean; replay?: boolean; kind: string }
+export interface Capture { id: string; turnId?: string; transcript?: string; frontmostApp?: string; tool?: string; resultSummary?: string; response?: string; at: string; undone?: boolean; replay?: boolean; kind: string; latencyMs?: number }
 export type Filter = 'all' | 'money' | 'control' | 'suspected' | 'alerts';
 export interface Focus { entity?: string; entityId?: string; filter: Filter; depth: number; alertId?: string }
 export interface Source { title: string; app: string; count: number; entityIds: string[]; edgeIds: string[] }

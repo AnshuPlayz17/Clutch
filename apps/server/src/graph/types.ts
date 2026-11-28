@@ -30,7 +30,7 @@ export interface UndoLog {
 }
 export interface Capture {
   id: string; caseId: string; turnId?: string; transcript?: string; frontmostApp?: string; tool?: string; args?: unknown;
-  resultSummary?: string; response?: string; at: string; undone?: boolean; replay?: boolean; kind: 'edge' | 'pin' | 'flag' | 'merge' | 'undo' | 'read' | 'turn';
+  resultSummary?: string; response?: string; at: string; undone?: boolean; replay?: boolean; latencyMs?: number; kind: 'edge' | 'pin' | 'flag' | 'merge' | 'undo' | 'read' | 'turn';
   undo?: UndoLog;
 }
 export interface Focus { entity?: string; entityId?: string; filter: 'all' | 'money' | 'control' | 'suspected' | 'alerts'; depth: number }
@@ -38,7 +38,7 @@ export interface CaseState {
   id: string; name: string; subtitle: string;
   entities: Entity[]; edges: Edge[]; flags: Flag[]; alerts: Alert[]; captures: Capture[]; focus: Focus;
 }
-export interface TurnMeta { id?: string; transcript?: string; frontmostApp?: string; replay?: boolean }
+export interface TurnMeta { id?: string; transcript?: string; frontmostApp?: string; replay?: boolean; heardAt?: string }
 
 export const CONTROL: Relation[] = ['director_of', 'owner_of', 'beneficial_owner_of', 'shareholder_of'];
 export const EMPLOYMENT: Relation[] = ['officer_of', 'employee_of'];

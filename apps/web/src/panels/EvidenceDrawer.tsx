@@ -99,7 +99,7 @@ export function EvidenceDrawer() {
   const body = !sel ? null : sel.kind === 'entity' ? (s.entities[sel.id] && <EntityView e={s.entities[sel.id]} />) : sel.kind === 'edge' ? (s.edges[sel.id] && <EdgeView e={s.edges[sel.id]} />) : (() => { const a = s.alerts.find((x) => x.id === sel.id); return a && <AlertView a={a} />; })();
   if (!body) return null;
   return (
-    <aside key={`${sel!.kind}-${sel!.id}`} className="slide-in thin-scroll absolute inset-y-0 right-0 z-10 w-[360px] max-w-[88vw] overflow-y-auto border-l border-line bg-panel/97 p-5 shadow-[-18px_0_40px_rgba(0,0,0,.5)] backdrop-blur" onClick={(e) => e.stopPropagation()}>
+    <aside key={`${sel!.kind}-${sel!.id}`} className="slide-in thin-scroll absolute inset-y-3 right-3 z-10 w-[360px] max-w-[88vw] overflow-y-auto rounded-2xl border border-white/[.08] bg-panel/90 p-5 shadow-[0_24px_60px_rgba(0,0,0,.6)] backdrop-blur-xl" onClick={(e) => e.stopPropagation()}>
       <button onClick={() => s.select(null)} aria-label="Close" className="absolute right-3 top-3 rounded px-2 py-1 text-dim hover:text-paper">✕</button>
       {body}
     </aside>

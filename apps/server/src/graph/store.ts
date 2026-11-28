@@ -109,7 +109,11 @@ const touch = (e: Entity) => { e.lastTouchedAt = now(); };
 const clone = <T>(v: T): T => structuredClone(v);
 
 function capture(s: CaseState, c: Omit<Capture, 'id' | 'caseId' | 'at'> & { id?: string }, turn?: TurnMeta): Capture {
-  const cap: Capture = { id: c.id ?? newId('cap'), caseId: s.id, at: now(), turnId: turn?.id, transcript: clip(turn?.transcript, 500), frontmostApp: turn?.frontmostApp, replay: turn?.replay, ...c };
+  const at = now();
+  // Speech-to-board time: from the moment VoiceOS handed us the transcript to the moment the board changed.
+  const heard = turn?.heardAt ? Date.parse(turn.heardAt) : NaN;
+  const latencyMs = Number.isFinite(heard) && Date.parse(at) >= heard ? Date.parse(at) - heard : undefined;
+  const cap: Capture = { id: c.id ?? newId('cap'), caseId: s.id, at, turnId: turn?.id, transcript: clip(turn?.transcript, 500), frontmostApp: turn?.frontmostApp, replay: turn?.replay, latencyMs, ...c };
   s.captures.push(cap);
   if (s.captures.length > 400) s.captures.splice(0, s.captures.length - 400);
   const { undo, ...pub } = cap;

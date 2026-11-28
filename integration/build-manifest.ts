@@ -26,7 +26,8 @@ const manifest = {
   homepage: 'https://github.com/AnshuPlayz17/Clutch',
   categories: ['investigation', 'research', 'productivity'],
   publisher: { id: 'dev.redstring', name: 'RedString' },
-  runtime: { kind: 'local-mcp', command: 'bun', args: ['server.ts'] },
+  // Desktop apps on macOS do not inherit your shell PATH, so `bun run setup` passes bun's absolute path here.
+  runtime: { kind: 'local-mcp', command: process.env.REDSTRING_BUN_PATH || 'bun', args: ['server.ts'] },
   auth: { kind: 'none' },
   preferences: [
     { name: 'REDSTRING_API_URL', title: 'RedString server URL', description: 'Where the RedString backend runs, e.g. http://localhost:8787', type: 'text', default: 'http://localhost:8787' },

@@ -13,7 +13,7 @@ export const RELATIONS = ['paid', 'director_of', 'owner_of', 'beneficial_owner_o
 export const INTENT_SLOT_VALUES_META_KEY = 'voiceos/intent-slot-values';
 export const INTENT_REFRESH_NOTIFICATION_METHOD = 'notifications/voiceos/refresh_intent_values';
 
-export interface TurnMeta { id?: string; transcript?: string; frontmostApp?: string }
+export interface TurnMeta { id?: string; transcript?: string; frontmostApp?: string; heardAt?: string }
 export interface ToolContext {
   apiUrl: string; caseId: string; publicUrl?: string; adapter?: string;
   /** The voice turn currently in flight, if the transcript hook saw one. */

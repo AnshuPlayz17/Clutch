@@ -31,7 +31,7 @@ function appName(v: unknown): string | undefined {
 // ── turn + board-context state (in-memory, this process only) ──
 let turn: (TurnMeta & { startedAt: number }) | undefined;
 let board: { text: string; names: string[]; lastUndoable: { id: string; description: string } | null } | undefined;
-const currentTurn = (): TurnMeta | undefined => (turn && Date.now() - turn.startedAt < 180_000 ? { id: turn.id, transcript: turn.transcript, frontmostApp: turn.frontmostApp } : undefined);
+const currentTurn = (): TurnMeta | undefined => (turn && Date.now() - turn.startedAt < 180_000 ? { id: turn.id, transcript: turn.transcript, frontmostApp: turn.frontmostApp, heardAt: new Date(turn.startedAt).toISOString() } : undefined);
 
 const api = makeApi({ apiUrl: API_URL, caseId: CASE_ID, adapter: VERSION });
 const fire = (path: string, body: unknown) => { api(path, body, 3000).catch(() => { /* fire-and-forget */ }); };

@@ -66,7 +66,7 @@ function apply({ type, payload: p }: Msg) {
       return s.set({ captures: [...s.captures.filter((x) => x.id !== c.id), c].slice(-60), listening: null, replayUntil: c.replay ? Date.now() + 15_000 : s.replayUntil });
     }
     case 'capture.updated': return s.set({ captures: s.captures.map((c) => (c.id === p.id ? { ...c, ...p } : c)) });
-    case 'voice.listening': return s.set({ listening: { until: Date.now() + (p.transcript ? 9000 : 12_000), transcript: p.transcript, app: p.frontmostApp, replay: p.replay }, replayUntil: p.replay ? Date.now() + 15_000 : s.replayUntil });
+    case 'voice.listening': if (!p.replay) s.set({ heardVoice: true }); return s.set({ listening: { until: Date.now() + (p.transcript ? 9000 : 12_000), transcript: p.transcript, app: p.frontmostApp, replay: p.replay }, replayUntil: p.replay ? Date.now() + 15_000 : s.replayUntil });
     case 'focus.changed': {
       const f = p as Focus;
       s.set({ focus: f, trace: null, activeAlertId: f.alertId ?? (f.filter === 'alerts' ? s.alerts[s.alerts.length - 1]?.id ?? null : null), highlight: null });
@@ -115,9 +115,10 @@ export function connect() {
     };
   };
   open();
+  fetch('/api/health').then((r) => r.json()).then((h) => useBoard.getState().set({ integrationPath: h.integrationPath ?? null, adapterConnected: !!h.adapterConnected })).catch(() => {});
   // The adapter heartbeats the backend; poll its liveness so the status dot is honest even between events.
   const poll = setInterval(async () => {
-    try { const h = await (await fetch('/api/health')).json(); useBoard.getState().set({ adapterConnected: !!h.adapterConnected, adapterSeenAt: h.lastAdapterSeenAt }); } catch { /* covered by the SSE toast */ }
+    try { const h = await (await fetch('/api/health')).json(); useBoard.getState().set({ adapterConnected: !!h.adapterConnected, adapterSeenAt: h.lastAdapterSeenAt, integrationPath: h.integrationPath ?? null }); } catch { /* covered by the SSE toast */ }
   }, 4000);
   return () => { closed = true; es?.close(); clearInterval(poll); };
 }

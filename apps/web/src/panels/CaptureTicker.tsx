@@ -13,7 +13,7 @@ export function CaptureTicker() {
       <div className="shrink-0 font-mono text-[10px] font-semibold uppercase leading-tight tracking-[0.18em] text-dim">Capture<br />log</div>
       <div className="thin-scroll flex h-full flex-1 items-center gap-2 overflow-x-auto pr-4">
         {live && (
-          <div className="tick-in flex h-10 shrink-0 items-center gap-2 rounded border border-red/60 bg-red/10 px-3 text-[12.5px]">
+          <div className="tick-in flex h-10 shrink-0 items-center gap-2 rounded-xl border border-red/60 bg-red/10 px-3 text-[12.5px]">
             <span className="wave on flex h-4 items-center"><i /><i /><i /></span>
             {listening.app && <AppBadge app={listening.app} />}
             <span className="max-w-[420px] truncate text-paper">{listening.transcript ? `“${listening.transcript}”` : 'Listening…'}</span>
@@ -25,12 +25,13 @@ export function CaptureTicker() {
           </div>
         )}
         {items.map((c) => (
-          <div key={c.id} title={c.resultSummary} className={`tick-in flex h-10 shrink-0 items-center gap-2 rounded border border-line bg-board/60 px-3 text-[12px] ${c.undone ? 'opacity-45 line-through' : ''}`}>
+          <div key={c.id} title={c.resultSummary} className={`tick-in flex h-10 shrink-0 items-center gap-2 rounded-xl border border-line bg-white/[.03] px-3 text-[12px] ${c.undone ? 'opacity-45 line-through' : ''}`}>
             <span className="font-mono text-[10.5px] text-dim">{clock(c.at)}</span>
             {c.frontmostApp && <AppBadge app={c.frontmostApp} />}
             {c.replay && <span className="rounded-sm bg-amber px-1 font-mono text-[9px] font-semibold text-ink">REPLAY</span>}
             <span className="max-w-[340px] truncate text-paper/90">{c.transcript ? `“${c.transcript}”` : c.resultSummary ?? c.tool}</span>
             <span className="font-mono text-[10.5px] text-red">→ {VERB[c.kind] ?? c.kind}</span>
+            {c.latencyMs != null && !c.replay && <span className="rounded-full bg-emerald-500/15 px-1.5 py-px font-mono text-[10px] text-emerald-300" title="From the moment VoiceOS heard you to the moment the board changed">{(c.latencyMs / 1000).toFixed(1)}s</span>}
           </div>
         ))}
       </div>

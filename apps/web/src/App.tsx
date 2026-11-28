@@ -8,9 +8,9 @@ import { CommandPalette } from './panels/CommandPalette';
 import { EvidenceDrawer } from './panels/EvidenceDrawer';
 import { SourcesRail } from './panels/SourcesRail';
 import { TopBar } from './panels/TopBar';
-import { installTextures } from './board/textures';
+import { SetupChecklist } from './panels/SetupChecklist';
+import { Intro } from './panels/Intro';
 
-installTextures();
 
 function Toast() {
   const toast = useBoard((s) => s.toast), set = useBoard((s) => s.set);
@@ -42,6 +42,7 @@ export default function App() {
         <SourcesRail />
         <main className="relative min-w-0 flex-1">
           {loaded ? <Board /> : <div className="wall flex h-full items-center justify-center font-mono text-[12px] text-dim">Connecting to the RedString server…</div>}
+          {loaded && <SetupChecklist />}
           <AlertBanner />
           <EvidenceDrawer />
         </main>
@@ -49,8 +50,8 @@ export default function App() {
       <CaptureTicker />
       <CommandPalette />
       <Toast />
+      <Intro />
       <div className="room-tint" data-mode={roomMode} aria-hidden="true" />
-      <div className="grain" aria-hidden="true" />
     </div>
   );
 }

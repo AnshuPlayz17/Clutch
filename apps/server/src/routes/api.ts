@@ -4,6 +4,9 @@ import * as store from '../graph/store';
 import { ENTITY_TYPES, RELATIONS } from '../graph/types';
 import { DEMO_CAPTURES } from '../seed/case-calder';
 import { buildBrief } from './brief';
+import { resolve } from 'node:path';
+
+const INTEGRATION_DIR = resolve(import.meta.dir, '../../../../integration');
 
 export const adapter = { lastSeenAt: 0, version: '' };
 export function adapterSeen(v?: string) {
@@ -15,7 +18,7 @@ export function adapterSeen(v?: string) {
 
 const str = (max: number) => z.string().trim().max(max);
 const opt = (max: number) => z.preprocess((v) => (v === '' || v === null ? undefined : v), str(max).optional());
-const turn = z.object({ id: opt(80), transcript: opt(2000), frontmostApp: opt(120), replay: z.boolean().optional() }).optional();
+const turn = z.object({ id: opt(80), transcript: opt(2000), frontmostApp: opt(120), replay: z.boolean().optional(), heardAt: opt(40) }).optional();
 const caseId = z.string().regex(/^[a-z0-9][a-z0-9_-]{0,40}$/).default('calder');
 const entityType = z.preprocess((v) => (v === '' || v === null ? undefined : v), z.enum(ENTITY_TYPES).optional());
 const source = { quote: opt(2000), source_title: opt(300), source_app: opt(120) };
@@ -51,7 +54,7 @@ api.use('*', async (c, next) => {
 
 const body = async <T extends z.ZodTypeAny>(c: { req: { json: () => Promise<unknown> } }, schema: T): Promise<z.infer<T>> => schema.parse(await c.req.json().catch(() => ({})));
 
-api.get('/health', (c) => c.json({ ok: true, lastAdapterSeenAt: adapter.lastSeenAt || null, adapterConnected: Date.now() - adapter.lastSeenAt < 10_000, now: Date.now() }));
+api.get('/health', (c) => c.json({ ok: true, lastAdapterSeenAt: adapter.lastSeenAt || null, adapterConnected: Date.now() - adapter.lastSeenAt < 10_000, adapterVersion: adapter.version || null, integrationPath: INTEGRATION_DIR, now: Date.now() }));
 api.get('/case/:id', (c) => c.json({ ...store.view(store.getCase(c.req.param('id'))), adapter: { lastSeenAt: adapter.lastSeenAt || null } }));
 api.get('/context/:id', (c) => c.json(store.context(c.req.param('id'))));
 api.post('/resolve', async (c) => { const b = await body(c, z.object({ caseId, names: z.array(str(160)).max(10) })); return c.json({ results: store.resolveNames(b.caseId, b.names) }); });
