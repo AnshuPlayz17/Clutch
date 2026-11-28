@@ -38,6 +38,7 @@ Other commands:
 | Command | What it does |
 | - | - |
 | `bun run setup` | Install, build, pin bun's path in the manifest, validate, verify |
+| `cp .env.example .env` | Then add `ANTHROPIC_API_KEY` for Claude photo analysis |
 | `bun test` | Detector, resolution, trace, merge and undo tests, including the seed + the three demo captures |
 | `bun run verify` | Speaks MCP over stdio to `integration/server.ts` the way VoiceOS does; checks tools, cards, hooks |
 | `bun run manifest` | Regenerates `integration/voiceos.integration.json` from the live tool registrations |
@@ -45,6 +46,16 @@ Other commands:
 | `bun run docs` | Regenerates the fictional documents into `demo-docs/out/` |
 | `bun run reset` | Resets the board to the seeded case |
 | `bun run replay` | Backup only — see below |
+
+## Photos, screenshots and the background finder
+
+**Evidence from images.** Drop a photo or screenshot on the board, paste one with ⌘V, use **Add evidence**, or say *"analyse my last screenshot"* through VoiceOS (it reads the newest image in your screenshots folder, after you approve). RedString pins the image to the board as a photo print, reads it, and suggests connections in the **Findings** panel, each with the exact text it came from. Nothing reaches the board until you click **Add** (or say *"add those"*).
+
+- With `ANTHROPIC_API_KEY` in `.env` (copy `.env.example`), images are analysed by Claude (`claude-opus-5-5`, structured JSON output, server-side refusal fallback on).
+- Without a key, offline OCR (tesseract, bundled English data, no network) reads the text and matches names, roles and companies. It is less thorough and marks everything *suspected*.
+- Names come only from text visible in the image. RedString never identifies a person from their face.
+
+**Background finder.** Open any card and click **Find background**, or say *"run a background on Hale"*. RedString searches every document in the case (the files in `demo-docs/out` or `REDSTRING_LOCKER`, plus the text of analysed photos) and turns each mention into a suggestion: roles from registry tables and staff pages, payments and approvals from ledgers, who emailed whom. For companies it also checks **GLEIF**, the free public Legal Entity Identifier registry, for legal address and parent companies; those are offered as *possible* matches to verify, because a registry hit is a name match. People are only searched for in the case's own documents. Registry lookups are switched off for the fictional demo case so invented names are never matched to real companies.
 
 ## Connect VoiceOS (Plan A — local-mcp)
 

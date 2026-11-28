@@ -36,7 +36,7 @@ export function buildCalder(): CaseState {
   edge('ed_pay_key', 'en_calder', 'en_keystone', 'paid', { label: 'pallets', amount: 23115, currency: 'USD', date: '2026-03-12', evidence: src('2026-03-12 · Keystone Pallet Co · Pallets & wrap · 23,115.00', ledger, 'Excel') });
 
   return {
-    id: 'calder', name: 'Calder Freight', subtitle: 'Vendor fraud review', entities, edges,
+    id: 'calder', name: 'Calder Freight', subtitle: 'Vendor fraud review', fictional: true, entities, edges,
     flags: [{ id: 'fl_pembrook', caseId: 'calder', targetId: 'en_pembrook', note: "Who's behind Pembrook? Same address as Larkspur.", createdAt: at }],
     alerts: [], captures: [], focus: { filter: 'all', depth: 1 },
   };

@@ -30,10 +30,10 @@ export function Intro() {
   const next = () => (i >= SLIDES.length - 1 ? set({ introOpen: false }) : setI(i + 1));
   return (
     <div className="fixed inset-0 z-[70] flex items-center justify-center overflow-hidden bg-[#08090B] px-6" onClick={next}>
-      <div className="pointer-events-none absolute -left-[20vmax] -bottom-[30vmax] h-[70vmax] w-[70vmax] rounded-full bg-[radial-gradient(circle,rgba(229,72,77,.22),transparent_62%)] blur-3xl" />
-      <div className="pointer-events-none absolute -right-[25vmax] -top-[35vmax] h-[70vmax] w-[70vmax] rounded-full bg-[radial-gradient(circle,rgba(110,130,255,.12),transparent_62%)] blur-3xl" />
+      <div className="pointer-events-none absolute -left-[20vmax] -bottom-[30vmax] h-[70vmax] w-[70vmax] rounded-full bg-[radial-gradient(circle,rgba(184,58,63,.18),transparent_62%)] blur-3xl" />
+      <div className="pointer-events-none absolute -right-[25vmax] -top-[35vmax] h-[70vmax] w-[70vmax] rounded-full bg-[radial-gradient(circle,rgba(201,163,91,.07),transparent_62%)] blur-3xl" />
       <div key={i} className="rise relative max-w-[880px]">
-        <div className="mb-5 flex items-center gap-2.5 font-mono text-[12px] font-semibold uppercase tracking-[0.22em] text-red"><span className="h-2 w-2 rounded-full bg-red shadow-[0_0_12px_#E5484D]" />{s.kicker}</div>
+        <div className="mb-5 flex items-center gap-2.5 text-[14px] font-semibold text-red"><span className="h-2 w-2 rounded-full bg-red" />{s.kicker}</div>
         <h1 className="text-[clamp(30px,5vw,58px)] font-semibold leading-[1.05] tracking-[-0.03em] text-white">{s.title}</h1>
         <p className="mt-6 max-w-[680px] text-[clamp(15px,1.6vw,19px)] leading-relaxed text-white/60">{s.body}</p>
         <div className="mt-10 flex items-center gap-4">

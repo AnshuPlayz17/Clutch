@@ -1,5 +1,5 @@
 import { positions } from '../board/layout';
-import type { Alert, Capture, Edge, Entity, Flag, Focus } from '../types';
+import type { Alert, Capture, Edge, Entity, Flag, Focus, Photo } from '../types';
 import { useBoard } from './store';
 
 const byId = <T extends { id: string }>(list: T[]) => Object.fromEntries(list.map((x) => [x.id, x]));
@@ -14,6 +14,7 @@ function apply({ type, payload: p }: Msg) {
         loaded: true, name: p.name, subtitle: p.subtitle, entities: byId<Entity>(p.entities), edges: byId<Edge>(p.edges), flags: p.flags, alerts: p.alerts, captures: p.captures,
         focus: { filter: 'all', depth: 1 }, adapterSeenAt: p.adapter?.lastSeenAt ?? null, adapterConnected: !!p.adapter?.lastSeenAt && Date.now() - p.adapter.lastSeenAt < 10_000,
         selection: null, activeAlertId: null, bannerAlertId: null, trace: null, highlight: null, newEntities: {}, newEdges: {}, cuts: [], ghosts: [],
+        photos: byId<Photo>(p.photos ?? []), findings: null, background: null, analyzing: null,
         camera: { ids: [], nonce: Date.now() },
       });
     case 'entity.created': {
@@ -79,6 +80,9 @@ function apply({ type, payload: p }: Msg) {
       s.set({ trace: { entityIds: first.entityIds, edgeIds: first.edgeIds, at: now, others: p.paths.length - 1 }, activeAlertId: null, bannerAlertId: null, highlight: null });
       return s.frame(first.entityIds);
     }
+    case 'photo.analyzing': return s.set({ analyzing: { filename: p.filename, method: p.method } });
+    case 'photo.added': { const ph = p as Photo; s.set({ photos: { ...s.photos, [ph.id]: ph }, analyzing: null }); return ph.entityId ? s.frame([ph.entityId]) : undefined; }
+    case 'suggestions.offered': return s.set({ findings: { origin: p.origin, suggestions: p.suggestions } });
     case 'adapter.status': return s.set({ adapterConnected: !!p.connected, adapterSeenAt: p.lastSeenAt ?? s.adapterSeenAt });
   }
 }
@@ -115,10 +119,10 @@ export function connect() {
     };
   };
   open();
-  fetch('/api/health').then((r) => r.json()).then((h) => useBoard.getState().set({ integrationPath: h.integrationPath ?? null, adapterConnected: !!h.adapterConnected })).catch(() => {});
+  fetch('/api/health').then((r) => r.json()).then((h) => useBoard.getState().set({ integrationPath: h.integrationPath ?? null, adapterConnected: !!h.adapterConnected, vision: h.vision ?? null })).catch(() => {});
   // The adapter heartbeats the backend; poll its liveness so the status dot is honest even between events.
   const poll = setInterval(async () => {
-    try { const h = await (await fetch('/api/health')).json(); useBoard.getState().set({ adapterConnected: !!h.adapterConnected, adapterSeenAt: h.lastAdapterSeenAt, integrationPath: h.integrationPath ?? null }); } catch { /* covered by the SSE toast */ }
+    try { const h = await (await fetch('/api/health')).json(); useBoard.getState().set({ adapterConnected: !!h.adapterConnected, adapterSeenAt: h.lastAdapterSeenAt, integrationPath: h.integrationPath ?? null, vision: h.vision ?? null }); } catch { /* covered by the SSE toast */ }
   }, 4000);
   return () => { closed = true; es?.close(); clearInterval(poll); };
 }

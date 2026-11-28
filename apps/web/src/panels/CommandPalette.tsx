@@ -3,7 +3,7 @@ import { post, useBoard } from '../live/store';
 import { ENTITY_TYPES, RELATIONS } from '../types';
 
 const field = 'w-full rounded border border-line bg-board px-2.5 py-2 text-[13px] text-paper placeholder:text-dim/60 focus:border-red focus:outline-none';
-const Label = ({ t, children }: { t: string; children: React.ReactNode }) => <label className="block"><span className="mb-1 block font-mono text-[10px] uppercase tracking-wider text-dim">{t}</span>{children}</label>;
+const Label = ({ t, children }: { t: string; children: React.ReactNode }) => <label className="block"><span className="mb-1 block text-[11.5px] font-medium text-dim">{t}</span>{children}</label>;
 
 /** Manual capture by typing. The honest fallback: it proves the board does not depend on VoiceOS to hold data. */
 export function CommandPalette() {

@@ -23,7 +23,7 @@ const healthy = async (u: string) => { try { return (await fetch(`${u}/api/healt
 if (!(await healthy(apiUrl))) {
   const port = 18000 + Math.floor(Math.random() * 1000);
   apiUrl = `http://localhost:${port}`;
-  backend = Bun.spawn(['bun', here('../apps/server/src/index.ts')], { env: { ...process.env, PORT: String(port), REDSTRING_PERSIST: '0' }, stdout: 'ignore', stderr: 'ignore' });
+  backend = Bun.spawn(['bun', here('../apps/server/src/index.ts')], { env: { ...process.env, PORT: String(port), REDSTRING_PERSIST: '0', REDSTRING_VISION: 'ocr' }, stdout: 'ignore', stderr: 'ignore' });
   for (let i = 0; i < 40 && !(await healthy(apiUrl)); i++) await Bun.sleep(150);
 }
 ok(await healthy(apiUrl), `backend reachable at ${apiUrl}${backend ? ' (throwaway instance)' : ''}`);
@@ -96,6 +96,20 @@ await call('merge_entities', { keep: 'Bluebell Advisory Ltd', merge: 'Acme Haula
 const st = await call('case_status', {}, 3);
 ok(st?.counts?.alerts === 1, 'alert survives a merge + undo round-trip', `alerts=${st?.counts?.alerts}`);
 await call('focus_board', { entity: 'Bloggs', depth: 2 }, 1);
+
+// Background finder + accepting its suggestions (sandbox has no documents mentioning these names: honest empty result).
+const bg = await call('find_background', { name: 'Jo Bloggs', include_registry: false });
+ok(typeof bg?.summary === 'string', 'find_background returns a summary even with nothing to find');
+// Screenshot analysis on a real image through the adapter, offline OCR path.
+const shot = new URL('./fixtures/registry-screenshot.png', import.meta.url).pathname;
+await call('pin_entity', { name: 'Larkspur Holdings Ltd', type: 'company' });
+await call('pin_entity', { name: 'Marcus Hale', type: 'person' });
+const an = await call('analyze_screenshot', { file: shot }, 2);
+ok(an?.suggestions?.some((x: any) => x.from === 'Marcus Hale' && x.relation === 'director_of' && /Larkspur/.test(x.to)), 'analyze_screenshot reads "Marcus James HALE · Director" off a registry screenshot', JSON.stringify(an?.suggestions?.map((x: any) => `${x.from} ${x.relation} ${x.to}`)));
+const added = await call('add_suggested_strings', { description: 'Marcus Hale → director → Larkspur Holdings Ltd' });
+ok(added?.added?.length >= 1, 'add_suggested_strings puts the suggestion on the board');
+const afterAdd = (await (await fetch(`${apiUrl}/api/case/sandbox`)).json()) as any;
+ok(afterAdd.edges.some((e: any) => e.label === 'shows'), 'the photo is strung to what it shows');
 await call('generate_case_brief', {}, 2);
 
 // Undo re-evaluates alerts: removing the last string of the loop must clear it.

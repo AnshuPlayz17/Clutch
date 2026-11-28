@@ -4,6 +4,7 @@
   "tools": {
     "case_status": { "args": {}, "expectedGlanceBlocks": 3 },
     "trace_connection": { "args": { "from": "Dana Ruiz", "to": "Pembrook Consulting Ltd" }, "expectedGlanceBlocks": 1 },
-    "focus_board": { "args": { "filter": "all" }, "expectedGlanceBlocks": 1 }
+    "focus_board": { "args": { "filter": "all" }, "expectedGlanceBlocks": 1 },
+    "find_background": { "args": { "name": "Dana Ruiz", "include_registry": false }, "expectedGlanceBlocks": 2 }
   }
 }

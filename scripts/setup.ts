@@ -32,6 +32,8 @@ await run(`manifest written (runtime: ${bun})`, [bun, 'build-manifest.ts'], join
 await run('manifest passes the documented rules', [bun, 'validate.ts', 'voiceos.integration.json'], join(root, 'integration'));
 await run('integration verified over MCP (9 tools, hooks, cards)', [bun, 'verify.ts'], join(root, 'integration'));
 
+if (!process.env.ANTHROPIC_API_KEY) console.log(`  \x1b[33m!\x1b[0m no ANTHROPIC_API_KEY: photos use offline OCR. For Claude vision: cp .env.example .env and add your key`);
+else ok('ANTHROPIC_API_KEY found: photos are analysed by Claude');
 console.log(`
 Next:
   1. Start RedString and leave it running:     bun run start

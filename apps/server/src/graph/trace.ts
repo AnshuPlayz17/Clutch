@@ -11,7 +11,10 @@ export function hopFor(state: CaseState, edge: Edge, fromId: string): Hop {
   let text = RELATION_TEXT[edge.relation][forward ? 0 : 1];
   const label = edge.label && edge.label !== DEFAULT_LABEL[edge.relation] ? edge.label : undefined;
   if (label) {
+    // Verb labels ("emailed", "approved payment to") read as-is; role labels ("CFO") read as "is CFO of".
+    const verb = /(ed|ed to|to|with)$/i.test(label) || /^(approved|paid|emailed|wrote|sent|signed)\b/i.test(label);
     if (edge.relation === 'paid') text += ` (${label})`;
+    else if (verb) text = forward ? label : `← ${label}`;
     else text = forward ? `is ${label} of` : `has ${label}`;
     if (edge.relation === 'other') text = forward ? `— ${label} →` : `← ${label} —`;
   }

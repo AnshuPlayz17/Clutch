@@ -6,6 +6,9 @@
  */
 import type { McpServer, RegisteredTool } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
+import { existsSync, readdirSync, readFileSync, statSync, mkdtempSync, rmSync } from 'node:fs';
+import { homedir, tmpdir } from 'node:os';
+import { extname, join, basename } from 'node:path';
 import { glanceResult, header, keyValue, list, loopWidget, stats, traceWidget, trim } from './cards';
 
 export const ENTITY_TYPES = ['person', 'company', 'account', 'address', 'phone', 'email', 'domain', 'vehicle', 'event', 'document', 'other'] as const;
@@ -290,6 +293,71 @@ export function registerTools(server: McpServer, ctx: ToolContext) {
     };
   });
 
+  const sgTitle = (x: any) => `${x.from} → ${x.relation_label ?? String(x.relation).replace(/_/g, ' ')} → ${x.to}`;
+  const sgRows = (list: any[]) => list.slice(0, 6).map((x) => ({ title: sgTitle(x), subtitle: x.quote ? `“${x.quote}”` : x.why, trailing: x.onBoard ? undefined : x.source_app, badge: x.onBoard ? { text: 'on board', tone: 'neutral' as const } : undefined, icon: 'pin' }));
+
+  // ── 10. find_background (read-only) ─────────────────────────────────────────────────
+  tool('find_background', { title: 'Background finder' },
+  "Find everything the case's documents say about a person or company — and, for companies, what the public LEI company registry says — and suggest new sourced strings for the RedString board. Nothing is added until the user accepts. Use when the user says 'run a background on Hale', 'background check on this company', 'what do we have on Larkspur', 'dig into her', 'who is behind Pembrook', 'find everything on this name'. The user may point at the name on screen.",
+  {
+    name: z.string().describe('The person or company to look up. Use the exact name already on the board when it is the same entity; otherwise copy it from the screen.'),
+    include_registry: z.boolean().optional().describe('Also check the public LEI company registry (companies only). Default true.'),
+  },
+  async (a) => {
+    const r = await api('/background', withCase({ name: a.name, registry: a.include_registry }, false), 12_000);
+    const fresh = r.suggestions.filter((x: any) => !x.onBoard);
+    const data = { ...r, next_step: fresh.length ? 'Ask whether to add the suggested strings; if yes call add_suggested_strings.' : undefined };
+    if (!r.suggestions.length) return { ...data, ...glanceResult([header(`Background: ${r.name}`, { icon: 'folder', trailing: `${r.documents.length} docs` }), keyValue([['Mentions', String(r.hits.length)], ['Documents', r.documents.join(', ') || 'none'], ['Registry', r.registry.records[0]?.legalName ?? (r.registry.checked ? 'no record' : 'not checked')]])]) };
+    return { ...data, ...glanceResult([header(`Background: ${r.name}`, { icon: 'folder', trailing: `${fresh.length} new` }), list(sgRows(r.suggestions))]) };
+  });
+
+  // ── 11. add_suggested_strings ───────────────────────────────────────────────────────
+  tool('add_suggested_strings', {
+    title: 'Add suggested strings',
+    confirmation: view('Add to board', [
+      { type: 'text', text: '{{description}}', variant: 'body' },
+      { type: 'text', text: 'Each string keeps its quote and source document.', variant: 'caption', color: 'muted' },
+    ], 'Add strings'),
+  },
+  "Add strings that RedString just suggested — from a background search or a photo/screenshot analysis — to the case board, with their quotes and sources. Use when the user says 'add them', 'add those', 'add all of them', 'put those on the board', 'add the first two', 'yes add the CFO one'.",
+  {
+    description: z.string().describe("One line naming what will be added, e.g. 'Marcus Hale → director → Larkspur Holdings Ltd; Dana Ruiz → emailed → Marcus Hale'. Build it from the suggestions in the last result."),
+    ids: z.array(z.string()).optional().describe('IDs of the suggestions to add, taken from the last find_background or analyze_screenshot result. Leave empty to add every suggestion not already on the board.'),
+  },
+  async (a) => {
+    const r = await api('/suggestions/accept', withCase({ ids: a.ids }));
+    const { alertDetails, ...data } = r;
+    if (alertDetails?.length) return { ...data, ...alertCard(alertDetails[0], await alertContext(alertDetails[0])) };
+    return { ...data, ...glanceResult([header(`${r.added.length} string${r.added.length === 1 ? '' : 's'} added`, { icon: 'check' }), list(r.added.map((x: any) => ({ title: `${x.from} → ${x.label ?? x.relation} → ${x.to}`, icon: 'pin' })))]) };
+  });
+
+  // ── 12. analyze_screenshot (background: vision can take a while) ────────────────────
+  tool('analyze_screenshot', {
+    title: 'Analyse screenshot',
+    execution: { mode: 'background', estimatedDurationMs: 20000 },
+    confirmation: view('Analyse image', [
+      { type: 'textField', bind: '{{file}}', label: 'Image', placeholder: 'Newest screenshot' },
+      { type: 'text', text: 'RedString reads the text in it, pins it to the board and suggests connections. Nothing else is added until you accept.', variant: 'caption', color: 'muted' },
+    ], 'Analyse'),
+  },
+  "Analyse the most recent screenshot or photo on this computer (or a named image file): read its text, pin it to the RedString board as evidence and suggest sourced strings. Use when the user says 'analyse that screenshot', 'add this screenshot to the board', 'read the photo I just took', 'what's in my last screenshot', 'scan this receipt'.",
+  {
+    file: z.string().optional().describe('Full path of the image. Leave empty to use the newest image in the screenshots folder.'),
+    near: z.string().optional().describe('Optional: the board entity the image is about, so the photo is pinned next to it.'),
+  },
+  async (a) => {
+    const file = a.file?.trim() || newestImage();
+    if (!file) throw new Error(`No recent screenshot found in ${screenshotDir()}. Take one with ⌘⇧4, or say the file name.`);
+    const { dataUrl, filename } = prepareImage(file);
+    const r = await api('/photos', withCase({ filename, dataUrl, near: a.near }, false), 120_000);
+    const fresh = r.suggestions;
+    return {
+      ...r, photo: { title: r.photo.title, kind: r.photo.kind, method: r.photo.method, methodNote: r.photo.methodNote, flags: r.photo.flags },
+      next_step: fresh.length ? 'Ask whether to add the suggested strings; if yes call add_suggested_strings.' : undefined,
+      ...glanceResult([header(r.photo.title, { icon: 'file', trailing: r.photo.method === 'claude' ? 'analysed' : 'OCR' }), fresh.length ? list(sgRows(fresh)) : keyValue([['Found', r.photo.summary], ['Notable', r.photo.flags.join(' ') || '—']])]),
+    };
+  });
+
   return {
     registered,
     /** Publish current entity names as the dynamic choices for the trace fast intent. */
@@ -310,3 +378,44 @@ export const INTENTS = [
   { name: 'show_all', tool: 'focus_board', fixedArgs: { filter: 'all' }, description: 'Show the whole RedString board.',
     utterances: { en: ['show the whole board', 'zoom out on the board'] }, response: { en: 'Showing the whole board.' } },
 ];
+
+// ── screenshots on this machine ──
+const IMAGE_EXT = ['.png', '.jpg', '.jpeg', '.webp', '.gif', '.heic'];
+/** macOS screenshot folder: the user's preference, the system setting, or the Desktop. */
+export function screenshotDir(): string {
+  if (process.env.REDSTRING_SCREENSHOT_DIR) return process.env.REDSTRING_SCREENSHOT_DIR.replace(/^~/, homedir());
+  if (process.platform === 'darwin') {
+    try {
+      const out = Bun.spawnSync(['defaults', 'read', 'com.apple.screencapture', 'location']).stdout.toString().trim();
+      if (out && existsSync(out.replace(/^~/, homedir()))) return out.replace(/^~/, homedir());
+    } catch { /* not set */ }
+  }
+  return join(homedir(), 'Desktop');
+}
+/** Newest image in the screenshot folder from the last 30 minutes. */
+export function newestImage(maxAgeMs = 30 * 60_000): string | undefined {
+  const dir = screenshotDir();
+  try {
+    return readdirSync(dir).filter((f) => IMAGE_EXT.includes(extname(f).toLowerCase())).map((f) => ({ f: join(dir, f), t: statSync(join(dir, f)).mtimeMs }))
+      .filter((x) => Date.now() - x.t < maxAgeMs).sort((a, b) => b.t - a.t)[0]?.f;
+  } catch { return undefined; }
+}
+/** Read an image as a data URL under 5 MB. On macOS, `sips` converts HEIC and shrinks retina screenshots. */
+export function prepareImage(file: string): { dataUrl: string; filename: string } {
+  const path = file.replace(/^~/, homedir());
+  if (!existsSync(path)) throw new Error(`Image not found: ${path}`);
+  const ext = extname(path).toLowerCase();
+  if (!IMAGE_EXT.includes(ext)) throw new Error('That file is not an image RedString can read (PNG, JPEG, WebP, GIF or HEIC).');
+  let bytes = readFileSync(path), mime = ext === '.png' ? 'image/png' : ext === '.webp' ? 'image/webp' : ext === '.gif' ? 'image/gif' : 'image/jpeg';
+  if (process.platform === 'darwin' && (ext === '.heic' || bytes.length > 3_500_000)) {
+    const dir = mkdtempSync(join(tmpdir(), 'redstring-'));
+    try {
+      const out = join(dir, 'image.jpg');
+      Bun.spawnSync(['sips', '-Z', '2400', '-s', 'format', 'jpeg', '-s', 'formatOptions', '85', path, '--out', out]);
+      if (existsSync(out)) { bytes = readFileSync(out); mime = 'image/jpeg'; }
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  }
+  if (ext === '.heic' && mime !== 'image/jpeg') throw new Error('HEIC images need macOS to convert them.');
+  if (bytes.length > 5 * 1024 * 1024) throw new Error('That image is over 5 MB. Take a tighter screenshot.');
+  return { dataUrl: `data:${mime};base64,${bytes.toString('base64')}`, filename: basename(path) };
+}

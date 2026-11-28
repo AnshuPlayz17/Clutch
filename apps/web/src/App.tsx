@@ -1,7 +1,8 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Board } from './board/Board';
 import { connect } from './live/sse';
-import { useBoard } from './live/store';
+import { uploadPhoto, useBoard } from './live/store';
+import { Findings } from './panels/Findings';
 import { AlertBanner } from './panels/AlertBanner';
 import { CaptureTicker } from './panels/CaptureTicker';
 import { CommandPalette } from './panels/CommandPalette';
@@ -24,6 +25,25 @@ function Toast() {
 
 export default function App() {
   const loaded = useBoard((s) => s.loaded);
+  const findingsOpen = useBoard((s) => !!s.findings || !!s.analyzing);
+  const [dragging, setDragging] = useState(false);
+  useEffect(() => {
+    // Evidence in: drop an image anywhere, or paste one (⌘V) — a screenshot straight from the clipboard.
+    let depth = 0;
+    const hasFile = (e: DragEvent) => [...(e.dataTransfer?.types ?? [])].includes('Files');
+    const enter = (e: DragEvent) => { if (hasFile(e)) { depth++; setDragging(true); } };
+    const leave = () => { depth = Math.max(0, depth - 1); if (!depth) setDragging(false); };
+    const over = (e: DragEvent) => { if (hasFile(e)) e.preventDefault(); };
+    const drop = (e: DragEvent) => { if (!hasFile(e)) return; e.preventDefault(); depth = 0; setDragging(false); const f = e.dataTransfer!.files[0]; if (f) void uploadPhoto(f); };
+    const paste = (e: ClipboardEvent) => {
+      if ((e.target as HTMLElement)?.closest?.('input,textarea')) return;
+      const item = [...(e.clipboardData?.items ?? [])].find((i) => i.type.startsWith('image/'));
+      const f = item?.getAsFile();
+      if (f) { e.preventDefault(); void uploadPhoto(new File([f], `Pasted screenshot ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}.png`, { type: f.type })); }
+    };
+    addEventListener('dragenter', enter); addEventListener('dragleave', leave); addEventListener('dragover', over); addEventListener('drop', drop); addEventListener('paste', paste);
+    return () => { removeEventListener('dragenter', enter); removeEventListener('dragleave', leave); removeEventListener('dragover', over); removeEventListener('drop', drop); removeEventListener('paste', paste); };
+  }, []);
   const active = useBoard((s) => s.alerts.find((a) => a.id === s.activeAlertId));
   const roomMode = active ? (active.severity === 'high' ? 'alert' : 'amber') : 'off';
   useEffect(() => connect(), []);
@@ -47,7 +67,12 @@ export default function App() {
           {loaded ? <Board /> : <div className="wall flex h-full items-center justify-center font-mono text-[12px] text-dim">Connecting to the RedString server…</div>}
           {loaded && <SetupChecklist />}
           <AlertBanner />
-          <EvidenceDrawer />
+          {findingsOpen ? <Findings /> : <EvidenceDrawer />}
+          {dragging && (
+            <div className="pointer-events-none absolute inset-3 z-30 flex items-center justify-center rounded-xl border-2 border-dashed border-paper/50 bg-black/55">
+              <div className="text-center"><div className="text-[17px] font-semibold text-paper">Drop to analyse</div><div className="mt-1 text-[12.5px] text-dim">A photo, screenshot, receipt or scanned page. It is pinned to the board and connections are suggested.</div></div>
+            </div>
+          )}
         </main>
       </div>
       <CaptureTicker />

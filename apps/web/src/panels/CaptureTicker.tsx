@@ -10,7 +10,7 @@ export function CaptureTicker() {
   const live = listening && listening.until > Date.now();
   return (
     <footer className="relative z-10 flex h-16 shrink-0 items-center gap-3 overflow-hidden border-t border-line bg-panel pl-4">
-      <div className="shrink-0 font-mono text-[10px] font-semibold uppercase leading-tight tracking-[0.18em] text-dim">Capture<br />log</div>
+      <div className="shrink-0 text-[12px] font-semibold text-dim">Captures</div>
       <div className="thin-scroll flex h-full flex-1 items-center gap-2 overflow-x-auto pr-4">
         {live && (
           <div className="tick-in flex h-10 shrink-0 items-center gap-2 rounded-xl border border-red/60 bg-red/10 px-3 text-[12.5px]">
@@ -26,12 +26,12 @@ export function CaptureTicker() {
         )}
         {items.map((c) => (
           <div key={c.id} title={c.resultSummary} className={`tick-in flex h-10 shrink-0 items-center gap-2 rounded-xl border border-line bg-white/[.03] px-3 text-[12px] ${c.undone ? 'opacity-45 line-through' : ''}`}>
-            <span className="font-mono text-[10.5px] text-dim">{clock(c.at)}</span>
+            <span className="text-[11px] tabular-nums text-dim">{clock(c.at)}</span>
             {c.frontmostApp && <AppBadge app={c.frontmostApp} />}
-            {c.replay && <span className="rounded-sm bg-amber px-1 font-mono text-[9px] font-semibold text-ink">REPLAY</span>}
+            {c.replay && <span className="rounded bg-amber px-1 text-[10px] font-semibold text-ink">Replay</span>}
             <span className="max-w-[340px] truncate text-paper/90">{c.transcript ? `“${c.transcript}”` : c.resultSummary ?? c.tool}</span>
-            <span className="font-mono text-[10.5px] text-red">→ {VERB[c.kind] ?? c.kind}</span>
-            {c.latencyMs != null && !c.replay && <span className="rounded-full bg-emerald-500/15 px-1.5 py-px font-mono text-[10px] text-emerald-300" title="From the moment VoiceOS heard you to the moment the board changed">{(c.latencyMs / 1000).toFixed(1)}s</span>}
+            <span className="text-[11px] text-dim">{VERB[c.kind] ?? c.kind}</span>
+            {c.latencyMs != null && !c.replay && <span className="rounded bg-ok/15 px-1.5 py-px text-[10.5px] tabular-nums text-ok" title="From the moment VoiceOS heard you to the moment the board changed">{(c.latencyMs / 1000).toFixed(1)}s</span>}
           </div>
         ))}
       </div>

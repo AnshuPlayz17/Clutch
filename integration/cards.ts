@@ -3,7 +3,7 @@
  * The VoiceOS SDK was not obtainable during the build, so the helpers documented as inlinable
  * (glanceResult / the raw widget block) are written out here against the published block reference.
  */
-export const ACCENT = '#D7263D';
+export const ACCENT = '#B83A3F';
 const GLYPHS = new Set('calendar clock timer bed car mail message music sun moon cloud rain star folder file globe pin phone person heart bolt check x mic note list battery chart dollar home wifi coffee plane sparkle'.split(' '));
 type Block = Record<string, unknown> & { type: string };
 

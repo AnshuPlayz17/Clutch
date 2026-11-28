@@ -4,7 +4,7 @@
   "version": "0.1.0",
   "name": "RedString",
   "summary": "Point at evidence in any app and say how it connects. RedString reads your Agent requests to match names on your case board.",
-  "description": "RedString turns what you point at and say into a sourced investigation board: entities, relationships, evidence quotes and automatic pattern alerts.\n\n**What it listens for.** Hooks read your Agent Mode requests and the name of the frontmost app, only to resolve names and pronouns against the current case and to log each capture on the board. Nothing is sent anywhere except your own RedString server.",
+  "description": "RedString turns what you point at and say into a sourced investigation board: entities, relationships, evidence quotes and automatic pattern alerts.\n\n**What it listens for.** Hooks read your Agent Mode requests and the name of the frontmost app, only to resolve names and pronouns against the current case and to log each capture on the board. \"Analyse my last screenshot\" reads only the newest image in your screenshots folder, and only after you approve. Nothing is sent anywhere except your own RedString server.",
   "icon": "icon.svg",
   "homepage": "https://github.com/AnshuPlayz17/Clutch",
   "categories": [
@@ -40,6 +40,13 @@
       "description": "Case ID shown in the RedString web app top bar",
       "type": "text",
       "default": "calder"
+    },
+    {
+      "name": "REDSTRING_SCREENSHOT_DIR",
+      "title": "Screenshots folder (optional)",
+      "description": "Where \"analyse my last screenshot\" looks. Defaults to your macOS screenshot location, usually the Desktop.",
+      "type": "text",
+      "placeholder": "~/Desktop"
     },
     {
       "name": "REDSTRING_PUBLIC_URL",
@@ -688,6 +695,146 @@
       "execution": {
         "mode": "background",
         "estimatedDurationMs": 15000
+      }
+    },
+    {
+      "name": "find_background",
+      "title": "Background finder",
+      "description": "Find everything the case's documents say about a person or company — and, for companies, what the public LEI company registry says — and suggest new sourced strings for the RedString board. Nothing is added until the user accepts. Use when the user says 'run a background on Hale', 'background check on this company', 'what do we have on Larkspur', 'dig into her', 'who is behind Pembrook', 'find everything on this name'. The user may point at the name on screen.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The person or company to look up. Use the exact name already on the board when it is the same entity; otherwise copy it from the screen."
+          },
+          "include_registry": {
+            "type": "boolean",
+            "description": "Also check the public LEI company registry (companies only). Default true."
+          }
+        },
+        "required": [
+          "name"
+        ]
+      }
+    },
+    {
+      "name": "add_suggested_strings",
+      "title": "Add suggested strings",
+      "description": "Add strings that RedString just suggested — from a background search or a photo/screenshot analysis — to the case board, with their quotes and sources. Use when the user says 'add them', 'add those', 'add all of them', 'put those on the board', 'add the first two', 'yes add the CFO one'.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "description": {
+            "type": "string",
+            "description": "One line naming what will be added, e.g. 'Marcus Hale → director → Larkspur Holdings Ltd; Dana Ruiz → emailed → Marcus Hale'. Build it from the suggestions in the last result."
+          },
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "IDs of the suggestions to add, taken from the last find_background or analyze_screenshot result. Leave empty to add every suggestion not already on the board."
+          }
+        },
+        "required": [
+          "description"
+        ]
+      },
+      "confirmation": {
+        "schemaVersion": 1,
+        "root": {
+          "type": "card",
+          "title": "Add to board",
+          "children": [
+            {
+              "type": "text",
+              "text": "{{description}}",
+              "variant": "body"
+            },
+            {
+              "type": "text",
+              "text": "Each string keeps its quote and source document.",
+              "variant": "caption",
+              "color": "muted"
+            }
+          ],
+          "footer": [
+            {
+              "type": "actions",
+              "items": [
+                {
+                  "label": "Cancel",
+                  "role": "cancel"
+                },
+                {
+                  "label": "Add strings",
+                  "role": "confirm",
+                  "color": "accent"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "analyze_screenshot",
+      "title": "Analyse screenshot",
+      "description": "Analyse the most recent screenshot or photo on this computer (or a named image file): read its text, pin it to the RedString board as evidence and suggest sourced strings. Use when the user says 'analyse that screenshot', 'add this screenshot to the board', 'read the photo I just took', 'what's in my last screenshot', 'scan this receipt'.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "file": {
+            "type": "string",
+            "description": "Full path of the image. Leave empty to use the newest image in the screenshots folder."
+          },
+          "near": {
+            "type": "string",
+            "description": "Optional: the board entity the image is about, so the photo is pinned next to it."
+          }
+        }
+      },
+      "execution": {
+        "mode": "background",
+        "estimatedDurationMs": 20000
+      },
+      "confirmation": {
+        "schemaVersion": 1,
+        "root": {
+          "type": "card",
+          "title": "Analyse image",
+          "children": [
+            {
+              "type": "textField",
+              "bind": "{{file}}",
+              "label": "Image",
+              "placeholder": "Newest screenshot"
+            },
+            {
+              "type": "text",
+              "text": "RedString reads the text in it, pins it to the board and suggests connections. Nothing else is added until you accept.",
+              "variant": "caption",
+              "color": "muted"
+            }
+          ],
+          "footer": [
+            {
+              "type": "actions",
+              "items": [
+                {
+                  "label": "Cancel",
+                  "role": "cancel"
+                },
+                {
+                  "label": "Analyse",
+                  "role": "confirm",
+                  "color": "accent"
+                }
+              ]
+            }
+          ]
+        }
       }
     }
   ],

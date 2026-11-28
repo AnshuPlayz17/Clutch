@@ -70,3 +70,13 @@ All 17 doc pages listed in the spec were read before writing integration code. W
 | Reset under 1 s | 5 ms. |
 | Demo runs 10 times in a row | **Needs the Mac.** |
 | README and DECISIONS | Done; V-results are "not tested" rather than results. |
+
+## 6. Photo analysis and the background finder (added later)
+
+- **What "abg finder" was taken to mean:** a *background finder*. For people it searches only the case's own documents and analysed photos; it never queries outside databases about individuals. For companies it also queries GLEIF, the free public LEI registry.
+- **Registry hits are name matches, so they are always *suspected*.** The demo's fictional "Larkspur Holdings Ltd" collides with a real "Larkspur Holdings, Ltd." in Chicago on GLEIF. To avoid ever tying an invented shell company to a real business, registry lookups are switched off for cases marked `fictional` (the seeded Calder case). **Consider renaming Larkspur** if the demo will be public.
+- **Suggestions, not writes.** Both features produce suggestions with their quote and source; nothing reaches the board until accepted (button, "Add all", or the `add_suggested_strings` voice tool behind a confirmation). Accepted photo suggestions also string the photo print to what it shows. Accepting is one capture, so one undo removes it.
+- **Claude vision path not exercised live.** It type-checks against `@anthropic-ai/sdk` 1.14 (`beta.messages.create`, `output_config.format` JSON schema, `fallbacks: "default"` under `server-side-fallback-2026-07-01`), and the response parsing is unit-tested with a Claude-shaped payload, but no API key was available in the build environment. Test it with a real key before the demo. Any Claude failure (bad key, rate limit, refusal, timeout) falls back to offline OCR and says so in the panel.
+- **Offline OCR** uses tesseract.js with bundled English data and sparse-text mode; names are paired with the cell to their right and the line beneath, which reads registry tables and staff cards. Tested on two screenshots.
+- **Faces:** the prompt forbids identifying people from appearance; names come only from visible text. No face detection is built.
+- **Screenshots via voice** read the newest image (last 30 minutes) in the macOS screenshot folder (or `REDSTRING_SCREENSHOT_DIR`), only after the confirmation card shows the file name; `sips` shrinks retina screenshots and converts HEIC.

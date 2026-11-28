@@ -1,7 +1,12 @@
 export type EntityType = 'person' | 'company' | 'account' | 'address' | 'phone' | 'email' | 'domain' | 'vehicle' | 'event' | 'document' | 'other';
 export type Relation = 'paid' | 'director_of' | 'owner_of' | 'beneficial_owner_of' | 'shareholder_of' | 'officer_of' | 'employee_of' | 'registered_at' | 'uses_phone' | 'uses_email' | 'family_of' | 'associate_of' | 'communicated_with' | 'same_as' | 'other';
 export interface Evidence { quote?: string; sourceTitle?: string; sourceApp?: string; capturedAt: string; transcript?: string; captureId?: string; spokenOnly: boolean }
-export interface Entity { id: string; name: string; type: EntityType; aliases: string[]; role?: string; details?: string; evidence: Evidence[]; createdAt: string; lastTouchedAt: string; seeded: boolean; pos?: { x: number; y: number }; fixed?: boolean }
+export interface Entity { id: string; name: string; type: EntityType; aliases: string[]; role?: string; details?: string; evidence: Evidence[]; createdAt: string; lastTouchedAt: string; seeded: boolean; pos?: { x: number; y: number }; fixed?: boolean; photoId?: string }
+export interface Suggestion { id: string; from: string; from_type?: EntityType; to: string; to_type?: EntityType; relation: Relation; relation_label?: string; amount?: number; currency?: string; date?: string; confidence: 'confirmed' | 'suspected'; quote?: string; source_title?: string; source_app?: string; why: string; onBoard?: boolean; photoId?: string }
+export interface Photo { id: string; filename: string; title: string; kind: string; summary: string; text: string; method: 'claude' | 'ocr' | 'none'; methodNote?: string; flags: string[]; suggestions: Suggestion[]; entityId?: string; createdAt: string }
+export interface Hit { docId: string; title: string; app: string; line: string }
+export interface RegistryRecord { lei: string; legalName: string; jurisdiction?: string; status?: string; legalAddress?: string; parent?: { lei: string; legalName: string; kind: string }[]; url: string }
+export interface Background { name: string; onBoard: boolean; type: string; hits: Hit[]; documents: string[]; suggestions: Suggestion[]; registry: { records: RegistryRecord[]; error?: string; checked: boolean }; summary: string }
 export interface Edge { id: string; from: string; to: string; relation: Relation; label?: string; amount?: number; currency?: string; date?: string; confidence: 'confirmed' | 'suspected'; evidence: Evidence[]; createdAt: string; seeded: boolean }
 export interface Flag { id: string; targetId: string; note: string; evidence?: Evidence; createdAt: string }
 export interface Alert { id: string; kind: 'self_dealing_loop' | 'round_trip' | 'shared_footprint'; severity: 'high' | 'medium'; title: string; summary: string; entityIds: string[]; edgeIds: string[]; totalAmount?: number; currency?: string; spanDays?: number; unconfirmed: boolean; createdAt: string; acknowledged?: boolean }
@@ -14,6 +19,8 @@ export const CONTROL: Relation[] = ['director_of', 'owner_of', 'beneficial_owner
 export const RELATIONS: Relation[] = ['paid', 'director_of', 'owner_of', 'beneficial_owner_of', 'shareholder_of', 'officer_of', 'employee_of', 'registered_at', 'uses_phone', 'uses_email', 'family_of', 'associate_of', 'communicated_with', 'same_as', 'other'];
 export const ENTITY_TYPES: EntityType[] = ['person', 'company', 'account', 'address', 'phone', 'email', 'domain', 'vehicle', 'event', 'document', 'other'];
 
+/** 'SELF-DEALING LOOP' → 'Self-dealing loop' for display. */
+export const sentence = (t: string) => t.charAt(0).toUpperCase() + t.slice(1).toLowerCase();
 export const money = (n: number, cur = 'USD') => {
   try { return new Intl.NumberFormat('en-US', { style: 'currency', currency: cur, maximumFractionDigits: n % 1 ? 2 : 0 }).format(n); } catch { return `${n.toLocaleString('en-US')} ${cur}`; }
 };
@@ -32,6 +39,7 @@ export function relationText(e: Edge, fromId: string): string {
   const custom = e.label && !DEFAULTS.has(e.label) ? e.label : undefined;
   if (!custom) return TEXT[e.relation][fwd ? 0 : 1];
   if (e.relation === 'paid') return `${TEXT.paid[fwd ? 0 : 1]} (${custom})`;
+  if (/(ed|ed to|to|with)$/i.test(custom) || /^(approved|paid|emailed|wrote|sent|signed)\b/i.test(custom)) return fwd ? custom : `← ${custom}`;
   if (e.relation === 'other') return fwd ? `— ${custom} →` : `← ${custom} —`;
   return fwd ? `is ${custom} of` : `has ${custom}`;
 }

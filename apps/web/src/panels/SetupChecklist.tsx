@@ -30,7 +30,7 @@ export function SetupChecklist() {
       <ol className="space-y-2.5">
         {steps.map((x, i) => (
           <li key={x.title} className="flex gap-2.5">
-            <span className={`mt-[1px] flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full text-[10px] font-bold ${x.done ? 'bg-emerald-500 text-white' : i === current ? 'border border-red text-red' : 'border border-line text-dim'}`}>{x.done ? '✓' : i + 1}</span>
+            <span className={`mt-[1px] flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full text-[10px] font-bold ${x.done ? 'bg-ok text-ink' : i === current ? 'border border-red text-red' : 'border border-line text-dim'}`}>{x.done ? '✓' : i + 1}</span>
             <div className="min-w-0">
               <div className={`text-[12.5px] ${x.done ? 'text-dim line-through decoration-dim/40' : 'text-paper'}`}>{x.title}</div>
               {i === current && <div className="mt-1 text-[11.5px] leading-snug text-dim">{x.hint}</div>}

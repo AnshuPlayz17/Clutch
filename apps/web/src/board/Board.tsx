@@ -4,7 +4,7 @@ import 'd3-transition';
 import { zoom, zoomIdentity, type ZoomBehavior, type ZoomTransform } from 'd3-zoom';
 import { neighbourhood } from '../live/sse';
 import { FILTERS, post, useBoard } from '../live/store';
-import { CONTROL, money, shortDate, type Alert, type Edge, type Entity } from '../types';
+import { CONTROL, money, sentence, shortDate, type Alert, type Edge, type Entity } from '../types';
 import { CARD_H, CARD_W, curve, halves, initSim, pinNode, pinOf, positions, syncSim, tilt } from './layout';
 import { TypeGlyph } from './glyphs';
 import { Ambience, type AmbientMode } from './Ambience';
@@ -239,13 +239,13 @@ export function Board() {
       <div data-chrome className="absolute left-3 top-3 z-[3] flex flex-wrap items-center gap-1.5">
         {FILTERS.map((f) => (
           <button key={f.id} onClick={() => post('/focus', { filter: f.id }).catch((e) => s.notify(e.message, 'bad'))}
-            className={`rounded-full border px-3 py-1 text-[11.5px] font-medium transition-colors ${s.focus.filter === f.id && !s.focus.entityId ? 'border-red bg-red text-white shadow-[0_0_16px_rgba(229,72,77,.45)]' : 'glass text-paper/70 hover:text-paper'}`}>{f.label}</button>
+            className={`rounded-full border px-3 py-1 text-[11.5px] font-medium transition-colors ${s.focus.filter === f.id && !s.focus.entityId ? 'border-paper bg-paper text-ink' : 'glass text-paper/70 hover:text-paper'}`}>{f.label}</button>
         ))}
         {s.alerts.map((a) => <AlertChip key={a.id} a={a} active={a.id === s.activeAlertId} onClick={() => { const off = a.id === s.activeAlertId; s.select(off ? null : { kind: 'alert', id: a.id }); s.showAlert(off ? null : a.id); }} />)}
       </div>
       {s.trace && <div data-chrome className="glass absolute bottom-4 left-1/2 z-[3] -translate-x-1/2 rounded-full px-4 py-1.5 font-mono text-[11px] text-amber">
-        TRACE · {s.trace.edgeIds.length} hop{s.trace.edgeIds.length === 1 ? '' : 's'}{s.trace.others > 0 ? ` · ${s.trace.others} other path${s.trace.others > 1 ? 's' : ''}` : ''} · Esc to clear</div>}
-      <div className="pointer-events-none absolute bottom-2 right-3 z-[3] font-mono text-[10px] tracking-wider text-dim/70">FICTIONAL CASE — ALL NAMES INVENTED</div>
+        Path · {s.trace.edgeIds.length} hop{s.trace.edgeIds.length === 1 ? '' : 's'}{s.trace.others > 0 ? ` · ${s.trace.others} other path${s.trace.others > 1 ? 's' : ''}` : ''} · Esc to clear</div>}
+      <div className="pointer-events-none absolute bottom-2 right-3 z-[3] font-mono text-[10px] tracking-wider text-dim/70">Fictional case — all names invented</div>
     </div>
   );
 }
@@ -259,8 +259,8 @@ function sourceCount(e: Entity, edges: Edge[]): number {
 
 function AlertChip({ a, active, onClick }: { a: Alert; active: boolean; onClick: () => void }) {
   return (
-    <button onClick={onClick} title={a.summary} className={`glass flex items-center gap-1.5 rounded-full !border px-3 py-1 font-mono text-[10.5px] font-semibold tracking-wider transition-colors ${active ? '!border-red !bg-red text-white' : a.severity === 'high' ? '!border-red/60 text-red hover:!bg-red/20' : '!border-amber/40 text-amber hover:!bg-amber/15'}`}>
-      <span className={`h-1.5 w-1.5 rounded-full ${active ? 'bg-white' : a.severity === 'high' ? 'bg-red' : 'bg-amber'}`} />{a.title}{a.unconfirmed ? ' ?' : ''}
+    <button onClick={onClick} title={a.summary} className={`glass flex items-center gap-1.5 rounded-full !border px-3 py-1 text-[11.5px] font-medium transition-colors ${active ? '!border-red !bg-red text-white' : a.severity === 'high' ? '!border-red/60 text-red hover:!bg-red/20' : '!border-amber/40 text-amber hover:!bg-amber/15'}`}>
+      <span className={`h-1.5 w-1.5 rounded-full ${active ? 'bg-white' : a.severity === 'high' ? 'bg-red' : 'bg-amber'}`} />{sentence(a.title)}{a.unconfirmed ? ' · unconfirmed' : ''}
     </button>
   );
 }
@@ -291,16 +291,19 @@ function PinCard({ e, k, dim, fresh, selected, touched, inLoop, inTrace, loopInd
       onPointerDown={down} onPointerMove={move} onPointerUp={up} onClick={(ev) => ev.stopPropagation()}
       onDoubleClick={() => post('/focus', { entity: e.name, depth: 1 }).catch(() => {})}>
       {e.type === 'person' && <Polaroid id={e.id} />}
-      <div className="card-face">
+      <div className={`card-face ${e.photoId ? 'photo-print' : ''}`}>
         <span className="pin-shadow" />
         <span className="pushpin" />
+        {e.photoId && <img className="print-img" src={`/api/photos/${e.photoId}/image`} alt="" draggable={false} />}
         {loopIndex >= 0 && <span className="loop-badge">{loopIndex + 1}</span>}
+        {e.photoId ? <div className="print-caption">{e.name}</div> : <>
         <div className="flex items-start gap-1.5">
-          <span className="mt-[1px] shrink-0 text-ink/65"><TypeGlyph type={e.type} /></span>
+          <span className="mt-[1px] shrink-0 text-ink/55"><TypeGlyph type={e.type} /></span>
           <div className="line-clamp-2 text-[14px] font-semibold leading-[1.15] tracking-[-0.015em]">{e.name}</div>
         </div>
-        <div className="absolute bottom-[7px] left-[10px] right-[38px] truncate font-mono text-[10.5px] text-ink/60">{sub}</div>
-        {sources > 0 && <span className="absolute bottom-[6px] right-[7px] rounded-sm bg-ink/85 px-1.5 py-[1px] font-mono text-[9.5px] text-paper" title={`${sources} source document${sources === 1 ? '' : 's'}`}>{sources}</span>}
+        <div className="absolute bottom-[8px] left-[11px] right-[40px] truncate text-[11px] text-ink/55">{sub}</div>
+        {sources > 0 && <span className="absolute bottom-[7px] right-[8px] rounded-sm bg-ink/80 px-1.5 py-[1px] font-mono text-[9.5px] text-paper" title={`${sources} source document${sources === 1 ? '' : 's'}`}>{sources}</span>}
+        </>}
       </div>
     </div>
   );

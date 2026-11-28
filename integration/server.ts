@@ -7,7 +7,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { z } from 'zod';
 import { defineHooksCompat } from './hooks';
-import { INTENT_REFRESH_NOTIFICATION_METHOD, makeApi, registerTools, type TurnMeta } from './tools';
+import { INTENT_REFRESH_NOTIFICATION_METHOD, makeApi, newestImage, registerTools, type TurnMeta } from './tools';
 
 const API_URL = process.env.REDSTRING_API_URL || 'http://localhost:8787';
 const CASE_ID = process.env.REDSTRING_CASE_ID || 'calder';
@@ -48,7 +48,7 @@ async function refreshBoard() {
 const tools = registerTools(server, { apiUrl: API_URL, caseId: CASE_ID, publicUrl: PUBLIC_URL, adapter: VERSION, turn: currentTurn, afterCall: () => void refreshBoard() });
 
 const RELATION_LABELS: Record<string, string> = { paid: 'paid', director_of: 'director', owner_of: 'owner', beneficial_owner_of: 'beneficial owner', shareholder_of: 'shareholder', officer_of: 'officer', employee_of: 'employee', registered_at: 'registered at', uses_phone: 'uses phone', uses_email: 'uses email', family_of: 'family', associate_of: 'associate', communicated_with: 'communicated with', same_as: 'same as', other: 'linked to' };
-const NAME_ARGS: Record<string, string[]> = { connect_entities: ['from', 'to'], pin_entity: ['name'], trace_connection: ['from', 'to'], flag_hunch: ['target'], merge_entities: ['keep', 'merge'], focus_board: ['entity'] };
+const NAME_ARGS: Record<string, string[]> = { connect_entities: ['from', 'to'], pin_entity: ['name'], trace_connection: ['from', 'to'], flag_hunch: ['target'], merge_entities: ['keep', 'merge'], focus_board: ['entity'], find_background: ['name'], analyze_screenshot: ['near'] };
 
 const hookMode = await defineHooksCompat(server, {
   // 500 ms budget: answer from the cached context, never from a live request.
@@ -80,6 +80,16 @@ const hookMode = await defineHooksCompat(server, {
     if (['connect_entities', 'pin_entity'].includes(name) && !String(updated.source_app ?? '').trim() && turn?.frontmostApp) updated.source_app = turn.frontmostApp;
     if (name === 'connect_entities' && !String(updated.relation_label ?? '').trim()) updated.relation_label = RELATION_LABELS[String(updated.relation)] ?? 'linked to';
     if (name === 'undo_last_capture' && board?.lastUndoable && !updated.capture_id) updated.description = board.lastUndoable.description;
+    // Show the analyst exactly which file will be read before they approve.
+    if (name === 'analyze_screenshot' && !String(updated.file ?? '').trim()) { const f = newestImage(); if (f) updated.file = f; }
+    if (name === 'add_suggested_strings') {
+      try {
+        const { suggestions } = await api(`/suggestions/${CASE_ID}`, undefined, 300);
+        const ids = Array.isArray(updated.ids) && updated.ids.length ? (updated.ids as string[]) : null;
+        const pick = (suggestions as { id: string; from: string; to: string; relation: string; relation_label?: string; onBoard?: boolean }[]).filter((x) => !x.onBoard && (!ids || ids.includes(x.id)));
+        if (pick.length) updated.description = pick.map((x) => `${x.from} → ${x.relation_label ?? x.relation.replace(/_/g, ' ')} → ${x.to}`).join('; ').slice(0, 600);
+      } catch { /* keep the agent's description */ }
+    }
     console.error(`[hook:preToolUse] ${name} ${JSON.stringify(updated)}`);
     return ambiguous ? { updatedArgs: updated, requireConfirmation: true as const, reason: `ambiguous entity: ${ambiguous}` } : { updatedArgs: updated };
   },

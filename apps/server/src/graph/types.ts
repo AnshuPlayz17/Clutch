@@ -8,6 +8,8 @@ export interface Evidence { quote?: string; sourceTitle?: string; sourceApp?: st
 export interface Entity {
   id: string; caseId: string; name: string; type: EntityType; aliases: string[]; role?: string; details?: string;
   evidence: Evidence[]; createdAt: string; lastTouchedAt: string; seeded: boolean; pos?: { x: number; y: number }; fixed?: boolean;
+  /** Set on document entities created from an analysed photo. */
+  photoId?: string;
 }
 export interface Edge {
   id: string; caseId: string; from: string; to: string; relation: Relation; label?: string; amount?: number; currency?: string; date?: string;
@@ -33,10 +35,24 @@ export interface Capture {
   resultSummary?: string; response?: string; at: string; undone?: boolean; replay?: boolean; latencyMs?: number; kind: 'edge' | 'pin' | 'flag' | 'merge' | 'undo' | 'read' | 'turn';
   undo?: UndoLog;
 }
+/** A relationship proposed from evidence (photo analysis, background finder). Never on the board until accepted. */
+export interface Suggestion {
+  id: string; from: string; from_type?: EntityType; to: string; to_type?: EntityType; relation: Relation; relation_label?: string;
+  amount?: number; currency?: string; date?: string; confidence: Confidence; quote?: string; source_title?: string; source_app?: string;
+  why: string; onBoard?: boolean; photoId?: string;
+}
+export interface Photo {
+  id: string; caseId: string; filename: string; mime: string; bytes: number; title: string; kind: string; summary: string; text: string;
+  method: 'claude' | 'ocr' | 'none'; methodNote?: string; flags: string[]; entities: { name: string; type: EntityType; role?: string; quote?: string }[];
+  suggestions: Suggestion[]; entityId?: string; createdAt: string;
+}
 export interface Focus { entity?: string; entityId?: string; filter: 'all' | 'money' | 'control' | 'suspected' | 'alerts'; depth: number }
 export interface CaseState {
   id: string; name: string; subtitle: string;
   entities: Entity[]; edges: Edge[]; flags: Flag[]; alerts: Alert[]; captures: Capture[]; focus: Focus;
+  photos?: Photo[];
+  /** Demo cases are invented: never match their names against real-world sources. */
+  fictional?: boolean;
 }
 export interface TurnMeta { id?: string; transcript?: string; frontmostApp?: string; replay?: boolean; heardAt?: string }
 

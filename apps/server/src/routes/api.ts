@@ -4,6 +4,10 @@ import * as store from '../graph/store';
 import { ENTITY_TYPES, RELATIONS } from '../graph/types';
 import { DEMO_CAPTURES } from '../seed/case-calder';
 import { buildBrief } from './brief';
+import { findBackground } from '../evidence/background';
+import { analyzeImage, claudeAvailable, IMAGE_TYPES, MAX_IMAGE_BYTES, toSuggestions, type ImageType } from '../evidence/photo';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join as pjoin } from 'node:path';
 import { resolve } from 'node:path';
 
 const INTEGRATION_DIR = resolve(import.meta.dir, '../../../../integration');
@@ -54,7 +58,7 @@ api.use('*', async (c, next) => {
 
 const body = async <T extends z.ZodTypeAny>(c: { req: { json: () => Promise<unknown> } }, schema: T): Promise<z.infer<T>> => schema.parse(await c.req.json().catch(() => ({})));
 
-api.get('/health', (c) => c.json({ ok: true, lastAdapterSeenAt: adapter.lastSeenAt || null, adapterConnected: Date.now() - adapter.lastSeenAt < 10_000, adapterVersion: adapter.version || null, integrationPath: INTEGRATION_DIR, now: Date.now() }));
+api.get('/health', (c) => c.json({ ok: true, vision: claudeAvailable() ? 'claude' : 'ocr', lastAdapterSeenAt: adapter.lastSeenAt || null, adapterConnected: Date.now() - adapter.lastSeenAt < 10_000, adapterVersion: adapter.version || null, integrationPath: INTEGRATION_DIR, now: Date.now() }));
 api.get('/case/:id', (c) => c.json({ ...store.view(store.getCase(c.req.param('id'))), adapter: { lastSeenAt: adapter.lastSeenAt || null } }));
 api.get('/context/:id', (c) => c.json(store.context(c.req.param('id'))));
 api.post('/resolve', async (c) => { const b = await body(c, z.object({ caseId, names: z.array(str(160)).max(10) })); return c.json({ results: store.resolveNames(b.caseId, b.names) }); });
@@ -66,6 +70,51 @@ api.post('/flags', async (c) => { const { caseId: id, turn: t, ...i } = await bo
 api.post('/merge', async (c) => { const { caseId: id, turn: t, ...i } = await body(c, mergeBody); return c.json(store.mergeEntities(id, i, t)); });
 api.post('/focus', async (c) => { const { caseId: id, ...i } = await body(c, focusBody); return c.json(store.setFocus(id, i)); });
 api.post('/undo', async (c) => { const b = await body(c, z.object({ caseId, turn, capture_id: opt(80) })); return c.json(store.undo(b.caseId, b.capture_id, b.turn)); });
+api.post('/background', async (c) => {
+  const b = await body(c, z.object({ caseId, name: str(160).min(1), registry: z.boolean().optional() }));
+  const r = await findBackground(store.getCase(b.caseId), b.name, { registry: b.registry });
+  store.offerSuggestions(b.caseId, r.suggestions, { kind: 'background', label: r.name });
+  return c.json(r);
+});
+api.get('/suggestions/:id', (c) => c.json({ suggestions: store.currentSuggestions(c.req.param('id')) }));
+api.post('/suggestions/accept', async (c) => {
+  const b = await body(c, z.object({ caseId, turn, ids: z.array(str(120)).max(50).optional() }));
+  return c.json(store.acceptSuggestions(b.caseId, b.ids, b.turn));
+});
+
+/** Photo or screenshot → saved to the case, analysed, pinned to the board, connections suggested. */
+api.post('/photos', async (c) => {
+  const b = await body(c, z.object({ caseId, filename: str(200).min(1), dataUrl: z.string().max(8_000_000), near: opt(160) }));
+  const m = b.dataUrl.match(/^data:(image\/[a-z+]+);base64,(.+)$/);
+  if (!m || !(IMAGE_TYPES as readonly string[]).includes(m[1])) return c.json({ error: 'Send a PNG, JPEG, WebP or GIF image.' }, 400);
+  const bytes = Buffer.from(m[2], 'base64');
+  if (bytes.length > MAX_IMAGE_BYTES) return c.json({ error: 'That image is over 5 MB. Resize it or take a tighter screenshot.' }, 413);
+  const s = store.getCase(b.caseId);
+  const id = store.newId('ph');
+  const ext = m[1].split('/')[1].replace('jpeg', 'jpg');
+  const dir = pjoin(store.DATA_DIR, 'uploads');
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(pjoin(dir, `${id}.${ext}`), bytes);
+  store.emit(b.caseId, 'photo.analyzing', { id, filename: b.filename, method: claudeAvailable() ? 'claude' : 'ocr' });
+  const { analysis, method, methodNote } = await analyzeImage(bytes, m[1] as ImageType, s.entities.map((e) => ({ name: e.name, type: e.type, aliases: e.aliases })));
+  const title = (analysis.title || b.filename).slice(0, 60);
+  const suggestions = toSuggestions(analysis, id, title);
+  const photo = { id, caseId: s.id, filename: b.filename, mime: m[1], bytes: bytes.length, title, kind: analysis.kind, summary: analysis.summary, text: analysis.text, method, methodNote, flags: analysis.flags, entities: analysis.entities, suggestions, createdAt: new Date().toISOString() };
+  const entity = store.addPhoto(b.caseId, photo, b.near ?? suggestions[0]?.from);
+  store.offerSuggestions(b.caseId, suggestions, { kind: 'photo', label: title });
+  const summary = `${title}: ${analysis.summary}${suggestions.length ? ` ${suggestions.length} connection${suggestions.length === 1 ? '' : 's'} suggested: ${suggestions.slice(0, 4).map((x) => `${x.from} ${x.relation_label ?? x.relation} ${x.to}`).join('; ')}.` : ' No connections found.'}${analysis.flags.length ? ` Notable: ${analysis.flags.join(' ')}` : ''} (${methodNote}.)`;
+  return c.json({ summary, photo: { ...photo, entityId: entity.id }, suggestions });
+});
+api.get('/photos/:id/image', (c) => {
+  const id = c.req.param('id');
+  if (!/^ph_[a-z0-9]+$/.test(id)) return c.json({ error: 'Bad id.' }, 400);
+  for (const ext of ['png', 'jpg', 'webp', 'gif']) {
+    const p = pjoin(store.DATA_DIR, 'uploads', `${id}.${ext}`);
+    if (existsSync(p)) return new Response(readFileSync(p), { headers: { 'content-type': `image/${ext === 'jpg' ? 'jpeg' : ext}`, 'cache-control': 'private, max-age=86400' } });
+  }
+  return c.json({ error: 'Photo not found.' }, 404);
+});
+
 api.get('/status/:id', (c) => c.json(store.status(c.req.param('id'))));
 api.post('/alerts/:id/ack', async (c) => { const b = await body(c, z.object({ caseId })); return c.json(store.acknowledgeAlert(b.caseId, c.req.param('id'))); });
 api.post('/positions', async (c) => { const b = await body(c, z.object({ caseId, positions: z.record(z.object({ x: z.number(), y: z.number() })) })); return c.json(store.savePositions(b.caseId, b.positions)); });

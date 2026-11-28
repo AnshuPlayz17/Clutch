@@ -22,15 +22,15 @@ export function TypeGlyph({ type, size = 15 }: { type: EntityType; size?: number
 }
 
 const APPS: [RegExp, string, string][] = [
-  [/preview|acrobat|pdf/i, '#C2412D', 'PDF'], [/excel|numbers|sheets/i, '#1F7A45', 'XLS'], [/mail|outlook|gmail/i, '#2B6CB0', '@'],
-  [/chrome|safari|edge|firefox|arc|browser/i, '#8E6B00', 'WEB'], [/word|pages|docs/i, '#2B579A', 'DOC'],
+  [/preview|acrobat|pdf/i, '#C2675A', 'PDF'], [/excel|numbers|sheets/i, '#6E9E7A', 'Sheet'], [/mail|outlook|gmail/i, '#6F8FB8', 'Mail'],
+  [/chrome|safari|edge|firefox|arc|browser/i, '#B79A5E', 'Web'], [/word|pages|docs/i, '#6F8FB8', 'Doc'], [/photo/i, '#A08BB5', 'Photo'], [/gleif|registry/i, '#8D8A84', 'Registry'], [/background/i, '#8D8A84', 'Finder'],
 ];
 /** Small app badge for the sources rail and evidence chips — drawn, not a logo. */
 export function AppBadge({ app }: { app?: string }) {
   const hit = APPS.find(([re]) => re.test(app ?? ''));
   return (
-    <span className="inline-flex h-[18px] min-w-[30px] shrink-0 items-center justify-center rounded-[3px] px-1 font-mono text-[9px] font-semibold tracking-wider text-white" style={{ background: hit?.[1] ?? '#5B544B' }}>
-      {hit?.[2] ?? (app ?? '?').slice(0, 3).toUpperCase()}
+    <span className="inline-flex h-[18px] shrink-0 items-center gap-1 rounded border border-line px-1.5 text-[10.5px] font-medium text-dim">
+      <span className="h-1.5 w-1.5 rounded-full" style={{ background: hit?.[1] ?? '#8D8A84' }} />{hit?.[2] ?? app ?? '?'}
     </span>
   );
 }

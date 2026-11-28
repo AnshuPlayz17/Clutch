@@ -44,6 +44,15 @@ The alert is marked *unconfirmed* because the payment is still suspected. That i
 
 **Backup lines if pronouns fail:** "Calder Freight paid Larkspur Holdings two hundred forty thousand…" and "And Marcus Hale is Calder Freight's CFO."
 
+## New: evidence in, background out (30 seconds — use after the loop)
+
+1. **Screenshot.** Press ⌘⇧4 over something new (e.g. the registry's directors table), then say **"analyse my last screenshot"**. The photo lands on the board as a pinned print; the Findings panel lists what it read, each with the quote. Say **"add those"**.
+   *Backup:* drag the image onto the board, or paste it with ⌘V.
+2. **Background.** Click Dana Ruiz's card → **Find background** (or say **"run a background on Dana Ruiz"**). Findings shows every document that mentions her, with suggested links — "Dana Ruiz emailed Marcus Hale", the payments she approved. **Add all.**
+3. Line for judges: *"Nothing here is scraped or guessed — every suggestion carries the exact line it came from, and nothing reaches the board until the analyst says yes."*
+
+Set `ANTHROPIC_API_KEY` in `.env` before the demo for Claude vision; without it the offline OCR still works (the panel says which ran).
+
 ## Extended (2 minutes)
 
 1. **Mail.** Point at Dana's email: **"She emailed Hale about expediting the invoice."** → a `communicated_with` string from Dana Ruiz to Marcus Hale, quoted from a fourth app.

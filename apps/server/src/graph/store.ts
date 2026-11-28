@@ -3,7 +3,8 @@ import { dirname, join } from 'node:path';
 import { reconcile } from './detectors';
 import { resolve, normalise, tokens, type Resolution } from './resolve';
 import { trace as tracePaths, hopFor, type TracePath } from './trace';
-import type { Alert, Capture, CaseState, Confidence, Edge, Entity, EntityType, Evidence, Flag, Focus, Relation, TurnMeta, UndoLog } from './types';
+import type { Alert, Capture, CaseState, Confidence, Edge, Entity, EntityType, Evidence, Flag, Focus, Photo, Relation, Suggestion, TurnMeta, UndoLog } from './types';
+import { addPhotoDoc, removePhotoDoc } from '../evidence/locker';
 import { DEFAULT_LABEL, money } from './types';
 
 export class HttpError extends Error { constructor(public status: number, message: string) { super(message); } }
@@ -22,7 +23,7 @@ export function emit(caseId: string, type: string, payload: unknown) {
 }
 
 // ───────────────────────── state + persistence ─────────────────────────
-const DATA_DIR = process.env.REDSTRING_DATA_DIR ?? join(import.meta.dir, '../../data');
+export const DATA_DIR = process.env.REDSTRING_DATA_DIR ?? join(import.meta.dir, '../../data');
 const PERSIST = process.env.REDSTRING_PERSIST !== '0';
 const cases = new Map<string, CaseState>();
 const seeds = new Map<string, () => CaseState>();
@@ -55,11 +56,14 @@ export function getCase(id: string): CaseState {
     try { s = JSON.parse(readFileSync(file, 'utf8')) as CaseState; } catch { /* corrupt file: fall through to seed */ }
   }
   if (!s) { s = seeds.get(id)?.() ?? emptyCase(id); refreshAlerts(s, true); }
+  for (const p of s.photos ?? []) addPhotoDoc(p.id, p.title, p.text);
   cases.set(id, s);
   return s;
 }
 
 export function resetCase(id: string): CaseState {
+  for (const p of cases.get(id)?.photos ?? []) removePhotoDoc(p.id);
+  suggestionSets.delete(id);
   const s = seeds.get(id)?.() ?? emptyCase(id);
   refreshAlerts(s, true);
   cases.set(id, s);
@@ -455,4 +459,67 @@ export function savePositions(caseId: string, pos: Record<string, { x: number; y
   for (const e of s.entities) if (pos[e.id]) e.pos = { x: Math.round(pos[e.id].x), y: Math.round(pos[e.id].y) };
   persist(s);
   return { ok: true };
+}
+
+// ───────────────────────── suggestions & photos ─────────────────────────
+/** The latest suggestions offered per case (from a photo or a background search), so "add them" can refer back. */
+const suggestionSets = new Map<string, Suggestion[]>();
+export function offerSuggestions(caseId: string, list: Suggestion[], origin: { kind: 'photo' | 'background'; label: string }) {
+  suggestionSets.set(caseId, list);
+  emit(caseId, 'suggestions.offered', { origin, suggestions: list });
+}
+export const currentSuggestions = (caseId: string) => suggestionSets.get(caseId) ?? [];
+
+export function addPhoto(caseId: string, photo: Photo, near?: string) {
+  const s = getCase(caseId);
+  const anchor = near ? resolve(s.entities, near).match : undefined;
+  const e: Entity = {
+    id: newId('en'), caseId: s.id, name: photo.title, type: 'document', aliases: [], role: photo.kind.replace(/_/g, ' '), details: photo.summary.slice(0, 240),
+    evidence: [{ quote: photo.text.split('\n').slice(0, 3).join(' · ').slice(0, 300) || undefined, sourceTitle: photo.filename, sourceApp: 'Photo', capturedAt: now(), spokenOnly: false }],
+    createdAt: now(), lastTouchedAt: now(), seeded: false, photoId: photo.id,
+  };
+  e.pos = anchor?.pos ? spawnNear(s, anchor) : (() => { const xs = s.entities.filter((x) => x.pos).map((x) => x.pos!); return xs.length ? { x: Math.max(...xs.map((p) => p.x)) + 260, y: Math.min(...xs.map((p) => p.y)) } : { x: 0, y: 0 }; })();
+  photo.entityId = e.id;
+  s.entities.push(e);
+  (s.photos ??= []).push(photo);
+  addPhotoDoc(photo.id, photo.title, photo.text);
+  emit(s.id, 'entity.created', e);
+  emit(s.id, 'photo.added', photo);
+  capture(s, { kind: 'pin', tool: 'analyze_photo', args: { filename: photo.filename }, resultSummary: `Photo pinned: ${photo.title}. ${photo.suggestions.length} connection${photo.suggestions.length === 1 ? '' : 's'} suggested.`, undo: { entityIds: [e.id] } }, { frontmostApp: 'Photo' });
+  persist(s);
+  return e;
+}
+
+/** Accept one suggestion: add the string, and tie the source photo to both ends so the board shows where it came from. */
+export function acceptSuggestion(caseId: string, sg: Suggestion, turn?: TurnMeta) {
+  const s = getCase(caseId);
+  const r = addEdge(caseId, {
+    from: sg.from, from_type: sg.from_type, to: sg.to, to_type: sg.to_type, relation: sg.relation, relation_label: sg.relation_label,
+    amount: sg.amount, currency: sg.currency, date: sg.date, confidence: sg.confidence, quote: sg.quote, source_title: sg.source_title, source_app: sg.source_app,
+  }, { ...turn, frontmostApp: turn?.frontmostApp ?? (sg.source_app === 'Photo' ? 'Photo' : 'Background finder') });
+  const photo = sg.photoId ? s.photos?.find((p) => p.id === sg.photoId) : undefined;
+  const doc = photo?.entityId ? s.entities.find((e) => e.id === photo.entityId) : undefined;
+  if (doc) {
+    const cap = s.captures.find((c) => c.id === r.captureId);
+    for (const end of [r.from.id, r.to.id]) {
+      if (s.edges.some((e) => (e.from === doc.id && e.to === end) || (e.to === doc.id && e.from === end))) continue;
+      const link: Edge = { id: newId('ed'), caseId: s.id, from: doc.id, to: end, relation: 'other', label: 'shows', confidence: 'confirmed', evidence: [{ quote: sg.quote, sourceTitle: photo!.filename, sourceApp: 'Photo', capturedAt: now(), spokenOnly: !sg.quote }], createdAt: now(), seeded: false };
+      s.edges.push(link);
+      if (cap) ((cap.undo ??= {}).edgeIds ??= []).push(link.id);
+      emit(s.id, 'edge.created', link);
+    }
+    persist(s);
+  }
+  sg.onBoard = true;
+  return r;
+}
+
+export function acceptSuggestions(caseId: string, ids: string[] | undefined, turn?: TurnMeta) {
+  const pool = currentSuggestions(caseId);
+  const pick = (ids?.length ? pool.filter((x) => ids.includes(x.id)) : pool).filter((x) => !x.onBoard);
+  if (!pick.length) throw new HttpError(404, pool.length ? 'Those suggestions are already on the board.' : 'There are no suggestions to add. Run a background search or analyse a photo first.');
+  const results = pick.map((sg) => acceptSuggestion(caseId, sg, turn));
+  const alerts = results.flatMap((r) => r.alerts);
+  const summary = `Added ${results.length} string${results.length === 1 ? '' : 's'}: ${results.map((r) => `${r.from.name} → ${r.to.name}`).join('; ')}.` + alerts.map((a) => ` ALERT — ${a.title}: ${a.summary}`).join('');
+  return { summary, added: results.map((r) => ({ from: r.from.name, to: r.to.name, relation: r.edge.relation, label: r.edge.label })), alerts, alertDetails: results.flatMap((r) => r.alertDetails) };
 }

@@ -21,7 +21,7 @@ const manifest = {
   version: '0.1.0',
   name: 'RedString',
   summary: 'Point at evidence in any app and say how it connects. RedString reads your Agent requests to match names on your case board.',
-  description: 'RedString turns what you point at and say into a sourced investigation board: entities, relationships, evidence quotes and automatic pattern alerts.\n\n**What it listens for.** Hooks read your Agent Mode requests and the name of the frontmost app, only to resolve names and pronouns against the current case and to log each capture on the board. Nothing is sent anywhere except your own RedString server.',
+  description: 'RedString turns what you point at and say into a sourced investigation board: entities, relationships, evidence quotes and automatic pattern alerts.\n\n**What it listens for.** Hooks read your Agent Mode requests and the name of the frontmost app, only to resolve names and pronouns against the current case and to log each capture on the board. \"Analyse my last screenshot\" reads only the newest image in your screenshots folder, and only after you approve. Nothing is sent anywhere except your own RedString server.',
   icon: 'icon.svg',
   homepage: 'https://github.com/AnshuPlayz17/Clutch',
   categories: ['investigation', 'research', 'productivity'],
@@ -32,6 +32,7 @@ const manifest = {
   preferences: [
     { name: 'REDSTRING_API_URL', title: 'RedString server URL', description: 'Where the RedString backend runs, e.g. http://localhost:8787', type: 'text', default: 'http://localhost:8787' },
     { name: 'REDSTRING_CASE_ID', title: 'Active case', description: 'Case ID shown in the RedString web app top bar', type: 'text', default: 'calder' },
+    { name: 'REDSTRING_SCREENSHOT_DIR', title: 'Screenshots folder (optional)', description: 'Where "analyse my last screenshot" looks. Defaults to your macOS screenshot location, usually the Desktop.', type: 'text', placeholder: '~/Desktop' },
     { name: 'REDSTRING_PUBLIC_URL', title: 'Public https URL (optional)', description: 'Tunnel or deployed https URL of the RedString server. Used for the case-brief link you can share.', type: 'text', placeholder: 'https://your-tunnel.trycloudflare.com' },
   ],
   permissions: [
