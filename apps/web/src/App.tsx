@@ -10,6 +10,9 @@ import { SourcesRail } from './panels/SourcesRail';
 import { TopBar } from './panels/TopBar';
 import { SetupChecklist } from './panels/SetupChecklist';
 import { Intro } from './panels/Intro';
+import { installTextures } from './board/textures';
+
+installTextures();
 
 
 function Toast() {

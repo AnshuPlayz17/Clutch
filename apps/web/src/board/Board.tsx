@@ -5,9 +5,10 @@ import { zoom, zoomIdentity, type ZoomBehavior, type ZoomTransform } from 'd3-zo
 import { neighbourhood } from '../live/sse';
 import { FILTERS, post, useBoard } from '../live/store';
 import { CONTROL, money, shortDate, type Alert, type Edge, type Entity } from '../types';
-import { CARD_H, CARD_W, curve, halves, initSim, pinNode, pinOf, positions, syncSim } from './layout';
+import { CARD_H, CARD_W, curve, halves, initSim, pinNode, pinOf, positions, syncSim, tilt } from './layout';
 import { TypeGlyph } from './glyphs';
 import { Ambience, type AmbientMode } from './Ambience';
+import { CORK_LAYERS } from './textures';
 
 const DRAW_MS = 650;
 const easeOut = (t: number) => 1 - Math.pow(1 - t, 3);
@@ -19,7 +20,21 @@ export function Board() {
   const [t, setT] = useState<ZoomTransform>(zoomIdentity);
   const [, bump] = useReducer((x: number) => x + 1, 0);
   const firstFit = useRef(true);
-
+  const [size, setSize] = useState({ w: 1200, h: 800 });
+  useEffect(() => {
+    const el = host.current!;
+    const ro = new ResizeObserver(() => setSize({ w: el.clientWidth, h: el.clientHeight }));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  /** Where a thing lifted off the cork casts its shadow: away from the lamp, which hangs above the top of the view. */
+  const lightAt = (x: number, y: number, f = 1) => {
+    const sx = x * t.k + t.x, sy = y * t.k + t.y;
+    const dx = sx - size.w * 0.48, dy = sy + size.h * 0.3;
+    const d = Math.hypot(dx, dy) || 1;
+    const m = (5 + 10 * Math.min(1, d / (size.h * 1.5))) * f;
+    return { x: (dx / d) * m, y: (dy / d) * m };
+  };
 
   // ── simulation ──
   useEffect(() => initSim(bump, () => {
@@ -141,7 +156,11 @@ export function Board() {
   })(); // recomputed each render on purpose: cards move
 
   const ambient: AmbientMode = alert ? 'alert' : s.trace ? 'trace' : listening ? 'listen' : 'idle';
-  const grid = { backgroundSize: `${28 * t.k}px ${28 * t.k}px`, backgroundPosition: `${t.x}px ${t.y}px` };
+  const cork = {
+    backgroundImage: CORK_LAYERS.map((l) => l.image).join(','),
+    backgroundSize: CORK_LAYERS.map((l) => `${l.size * t.k}px ${l.size * t.k}px`).join(','),
+    backgroundPosition: `${t.x}px ${t.y}px`,
+  };
 
   const clickBoard = (ev: React.MouseEvent) => {
     if ((ev.target as HTMLElement).closest('[data-nopan],[data-chrome]')) return;
@@ -150,24 +169,33 @@ export function Board() {
 
   return (
     <div ref={host} onClick={clickBoard} className="wall relative h-full w-full touch-none overflow-hidden select-none">
-      <div className="grid-bg" style={grid} />
+      <div className="cork" style={cork} />
       <div className="absolute left-0 top-0 z-[1]" style={{ transform: `translate(${t.x}px,${t.y}px) scale(${t.k})`, transformOrigin: '0 0' }}>
         {/* cards */}
         {entities.map((e) => <PinCard key={e.id} e={e} k={t.k} dim={!!lit && !lit.n.has(e.id)} fresh={s.newEntities[e.id] != null} selected={s.selection?.id === e.id}
           touched={touchedId === e.id} loopIndex={alert && alert.kind !== 'shared_footprint' ? alert.entityIds.indexOf(e.id) : -1} inLoop={!!alert?.entityIds.includes(e.id)} inTrace={!!s.trace?.entityIds.includes(e.id)}
-          sources={sourceCount(e, edges)} />)}
+          sources={sourceCount(e, edges)} shadow={(() => { const n = positions.get(e.id); return n ? lightAt(n.x, n.y) : { x: 0, y: 8 }; })()} />)}
         {s.ghosts.map((g) => { const into = positions.get(g.intoId); const p = now - g.at > 40 && into ? into : g.from; return (
           <div key={`ghost-${g.entity.id}`} className="card ghost" style={{ transform: `translate(${p.x}px,${p.y}px) scale(${p === g.from ? 1 : 0.3})`, opacity: p === g.from ? 1 : 0 }}>
-            <div className="card-face"><span className="pushpin" /><div className="font-semibold leading-tight">{g.entity.name}</div></div>
+            <div className="card-face" style={{ ['--rot' as string]: `${tilt(g.entity.id)}deg` }}><span className="pushpin" /><div className="font-semibold leading-tight">{g.entity.name}</div></div>
           </div>); })}
 
         {/* strings */}
         <svg className="pointer-events-none absolute left-0 top-0 overflow-visible" width="1" height="1">
           <defs>
             <filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="4" result="b" /><feFlood floodColor="#ff2d4a" floodOpacity=".9" /><feComposite in2="b" operator="in" result="g" /><feMerge><feMergeNode in="g" /><feMergeNode in="g" /><feMergeNode in="SourceGraphic" /></feMerge></filter>
-            <filter id="soft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="3" /></filter>
+            <filter id="strshadow" filterUnits="userSpaceOnUse" x="-20000" y="-20000" width="40000" height="40000"><feGaussianBlur stdDeviation="1.8" /></filter>
             <filter id="spark" x="-200%" y="-200%" width="500%" height="500%"><feGaussianBlur stdDeviation="3" result="b" /><feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge></filter>
           </defs>
+          {/* string shadows on the cork, cast away from the lamp */}
+          <g filter="url(#strshadow)">
+            {edges.map((e) => {
+              const g = geometry(e); if (!g) return null;
+              const o = lightAt(g.cv.mid.x, g.cv.mid.y, 1.3);
+              return <path key={e.id} d={g.cv.d} transform={`translate(${o.x.toFixed(1)},${o.y.toFixed(1)})`} fill="none" stroke="rgba(0,0,0,.7)" strokeWidth={2.6} strokeLinecap="round"
+                pathLength={g.draw < 1 ? 1 : undefined} strokeDasharray={g.draw < 1 ? `${g.draw} 1.01` : e.confidence === 'suspected' ? '6 5' : undefined} opacity={lit && !lit.e.has(e.id) ? 0.12 : 1} style={{ transition: 'opacity .4s' }} />;
+            })}
+          </g>
           {edges.map((e) => {
             const g = geometry(e); if (!g) return null;
             const inLoop = !!alert?.edgeIds.includes(e.id), traceIdx = s.trace ? s.trace.edgeIds.indexOf(e.id) : -1;
@@ -175,9 +203,9 @@ export function Board() {
             const dash = drawing ? `${g.draw} 1.01` : dashed ? '6 5' : undefined;
             return (
               <g key={e.id} className={`string-group ${lit && !lit.e.has(e.id) ? 'dim' : ''} ${traceIdx >= 0 ? 'in-trace' : ''}`} filter={inLoop ? 'url(#glow)' : undefined}>
-                <path className="string-glow" d={g.cv.d} strokeWidth={inLoop ? 9 : 6} filter="url(#soft)" pathLength={drawing ? 1 : undefined} strokeDasharray={dash} />
-                <path className="string" d={g.cv.d} strokeWidth={inLoop ? 3 : s.selection?.id === e.id ? 3 : 2} pathLength={drawing ? 1 : undefined} strokeDasharray={dash} style={traceIdx >= 0 ? { animationDelay: `${traceIdx * 380}ms` } : undefined} />
-
+                <path className="string" d={g.cv.d} strokeWidth={inLoop ? 3.2 : s.selection?.id === e.id ? 3.2 : 2.5} pathLength={drawing ? 1 : undefined} strokeDasharray={dash} style={traceIdx >= 0 ? { animationDelay: `${traceIdx * 380}ms` } : undefined} />
+                {!drawing && !dashed && <path className="string fiber" d={g.cv.d} strokeWidth={1.2} strokeDasharray="0.7 2.3" />}
+                {!drawing && <path className="string sheen" d={g.cv.d} strokeWidth={0.7} strokeDasharray={dashed ? '6 5' : undefined} transform="translate(-0.4,-0.7)" />}
                 <path className="string-hit" d={g.cv.d} data-nopan onClick={(ev) => { ev.stopPropagation(); s.select({ kind: 'edge', id: e.id }); }}><title>{e.label}</title></path>
               </g>
             );
@@ -193,7 +221,7 @@ export function Board() {
           if (!text) return null;
           return <div key={e.id} data-nopan onClick={(ev) => { ev.stopPropagation(); s.select({ kind: 'edge', id: e.id }); }}
             className={`tag ${e.relation === 'paid' ? 'money' : ''} ${e.confidence === 'suspected' ? 'suspected' : ''} ${lit && !lit.e.has(e.id) ? 'dim' : ''} ${g.fresh ? 'fresh' : ''}`}
-            style={{ transform: `translate(${g.cv.mid.x}px,${g.cv.mid.y}px) translate(-50%,-50%)` }}>{text}{e.confidence === 'suspected' ? ' ?' : ''}</div>;
+            style={{ transform: `translate(${g.cv.mid.x}px,${g.cv.mid.y}px) translate(-50%,-50%) rotate(${tilt(e.id) * 0.8}deg)` }}>{text}{e.confidence === 'suspected' ? ' ?' : ''}</div>;
         })}
 
         {/* hunches */}
@@ -201,7 +229,7 @@ export function Board() {
           const n = positions.get(f.targetId); if (!n) return null;
           const stack = s.flags.slice(0, i).filter((x) => x.targetId === f.targetId).length;
           return <div key={f.id} data-nopan onClick={(ev) => { ev.stopPropagation(); s.select({ kind: 'entity', id: f.targetId }); }} className={`hunch ${lit && !lit.n.has(f.targetId) ? 'dim' : ''}`}
-            style={{ transform: `translate(${n.x + 78 + stack * 16}px,${n.y + 24 + stack * 22}px) rotate(${2 - stack * 2}deg)` }}>{f.note}</div>;
+            style={{ transform: `translate(${n.x + 74 + stack * 16}px,${n.y + 26 + stack * 22}px) rotate(${3 - stack * 2}deg)` }}>{f.note}</div>;
         })}
       </div>
 
@@ -211,7 +239,7 @@ export function Board() {
       <div data-chrome className="absolute left-3 top-3 z-[3] flex flex-wrap items-center gap-1.5">
         {FILTERS.map((f) => (
           <button key={f.id} onClick={() => post('/focus', { filter: f.id }).catch((e) => s.notify(e.message, 'bad'))}
-            className={`rounded-full border px-3 py-1 text-[11.5px] font-medium transition-colors ${s.focus.filter === f.id && !s.focus.entityId ? 'border-red bg-red text-white shadow-[0_0_16px_rgba(229,72,77,.45)]' : 'glass text-dim hover:text-paper'}`}>{f.label}</button>
+            className={`rounded-full border px-3 py-1 text-[11.5px] font-medium transition-colors ${s.focus.filter === f.id && !s.focus.entityId ? 'border-red bg-red text-white shadow-[0_0_16px_rgba(229,72,77,.45)]' : 'glass text-paper/70 hover:text-paper'}`}>{f.label}</button>
         ))}
         {s.alerts.map((a) => <AlertChip key={a.id} a={a} active={a.id === s.activeAlertId} onClick={() => { const off = a.id === s.activeAlertId; s.select(off ? null : { kind: 'alert', id: a.id }); s.showAlert(off ? null : a.id); }} />)}
       </div>
@@ -231,13 +259,13 @@ function sourceCount(e: Entity, edges: Edge[]): number {
 
 function AlertChip({ a, active, onClick }: { a: Alert; active: boolean; onClick: () => void }) {
   return (
-    <button onClick={onClick} title={a.summary} className={`flex items-center gap-1.5 rounded-full border px-3 py-1 font-mono text-[10.5px] font-semibold tracking-wider transition-colors ${active ? 'border-red bg-red text-white' : a.severity === 'high' ? 'border-red/60 bg-red/10 text-red hover:bg-red/20' : 'border-amber/40 bg-amber/10 text-amber hover:bg-amber/15'}`}>
+    <button onClick={onClick} title={a.summary} className={`glass flex items-center gap-1.5 rounded-full !border px-3 py-1 font-mono text-[10.5px] font-semibold tracking-wider transition-colors ${active ? '!border-red !bg-red text-white' : a.severity === 'high' ? '!border-red/60 text-red hover:!bg-red/20' : '!border-amber/40 text-amber hover:!bg-amber/15'}`}>
       <span className={`h-1.5 w-1.5 rounded-full ${active ? 'bg-white' : a.severity === 'high' ? 'bg-red' : 'bg-amber'}`} />{a.title}{a.unconfirmed ? ' ?' : ''}
     </button>
   );
 }
 
-function PinCard({ e, k, dim, fresh, selected, touched, inLoop, inTrace, loopIndex, sources }: { e: Entity; k: number; dim: boolean; fresh: boolean; selected: boolean; touched: boolean; inLoop: boolean; inTrace: boolean; loopIndex: number; sources: number }) {
+function PinCard({ e, k, dim, fresh, selected, touched, inLoop, inTrace, loopIndex, sources, shadow }: { e: Entity; k: number; dim: boolean; fresh: boolean; selected: boolean; touched: boolean; inLoop: boolean; inTrace: boolean; loopIndex: number; sources: number; shadow: { x: number; y: number } }) {
   const n = positions.get(e.id);
   const drag = useRef<{ x: number; y: number; nx: number; ny: number; moved: boolean } | null>(null);
   if (!n) return null;
@@ -259,27 +287,36 @@ function PinCard({ e, k, dim, fresh, selected, touched, inLoop, inTrace, loopInd
   const sub = e.role ?? e.details ?? e.type;
   return (
     <div data-nopan className={`card ${dim ? 'dim' : ''} ${fresh ? 'fresh' : ''} ${selected ? 'selected' : ''} ${touched ? 'touched' : ''} ${inLoop ? 'in-loop' : ''} ${inTrace ? 'in-trace' : ''}`}
-      style={{ transform: `translate(${n.x}px,${n.y}px)`, zIndex: selected || inLoop ? 2 : 1 }}
+      style={{ transform: `translate(${n.x}px,${n.y}px)`, zIndex: selected || inLoop ? 2 : 1, ['--rot' as string]: `${tilt(e.id)}deg`, ['--sx' as string]: `${shadow.x.toFixed(1)}px`, ['--sy' as string]: `${shadow.y.toFixed(1)}px` }}
       onPointerDown={down} onPointerMove={move} onPointerUp={up} onClick={(ev) => ev.stopPropagation()}
       onDoubleClick={() => post('/focus', { entity: e.name, depth: 1 }).catch(() => {})}>
+      {e.type === 'person' && <Polaroid id={e.id} />}
       <div className="card-face">
+        <span className="pin-shadow" />
         <span className="pushpin" />
         {loopIndex >= 0 && <span className="loop-badge">{loopIndex + 1}</span>}
-        <div className="flex items-start gap-2">
-          {e.type === 'person' ? <span className="avatar" style={{ background: hue(e.name) }}>{initials(e.name)}</span> : <span className="icon-chip"><TypeGlyph type={e.type} size={14} /></span>}
-          <div className="line-clamp-2 pt-[1px] text-[13px] font-semibold leading-[1.2] tracking-[-0.01em]">{e.name}</div>
+        <div className="flex items-start gap-1.5">
+          <span className="mt-[1px] shrink-0 text-ink/65"><TypeGlyph type={e.type} /></span>
+          <div className="line-clamp-2 text-[14px] font-semibold leading-[1.15] tracking-[-0.015em]">{e.name}</div>
         </div>
-        <div className="absolute bottom-[9px] left-[12px] right-[40px] truncate text-[11px] text-ink/50">{sub}</div>
-        {sources > 0 && <span className="absolute bottom-[8px] right-[10px] flex items-center gap-1 rounded-full bg-ink/[.06] px-1.5 py-[2px] font-mono text-[9.5px] font-medium text-ink/60" title={`${sources} source document${sources === 1 ? '' : 's'}`}><svg width="8" height="9" viewBox="0 0 8 9" aria-hidden="true"><path d="M1 .5h4l2 2v6H1z" fill="none" stroke="currentColor" /></svg>{sources}</span>}
+        <div className="absolute bottom-[7px] left-[10px] right-[38px] truncate font-mono text-[10.5px] text-ink/60">{sub}</div>
+        {sources > 0 && <span className="absolute bottom-[6px] right-[7px] rounded-sm bg-ink/85 px-1.5 py-[1px] font-mono text-[9.5px] text-paper" title={`${sources} source document${sources === 1 ? '' : 's'}`}>{sources}</span>}
       </div>
     </div>
   );
 }
 
-const initials = (n: string) => n.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
-/** A stable, muted colour per person so avatars are distinguishable without photos. */
-function hue(name: string) {
-  let h = 0;
-  for (const c of name) h = (h * 31 + c.charCodeAt(0)) % 360;
-  return `linear-gradient(135deg, hsl(${h} 42% 46%), hsl(${(h + 30) % 360} 46% 34%))`;
+/** An unidentified-subject photo clipped behind every person card. A silhouette, never a real face. */
+function Polaroid({ id }: { id: string }) {
+  return (
+    <div className="polaroid" style={{ ['--prot' as string]: `${7 + tilt(id) * 2}deg` }}>
+      <div className="photo">
+        <svg viewBox="0 0 44 46" width="100%" height="100%" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+          <circle cx="22" cy="18" r="8.5" fill="#1d1c1a" />
+          <path d="M3 47c1.5-12 9-17.5 19-17.5S39.5 35 41 47z" fill="#1d1c1a" />
+        </svg>
+      </div>
+      <span className="tape" />
+    </div>
+  );
 }
