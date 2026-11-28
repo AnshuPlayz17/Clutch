@@ -1,0 +1,23 @@
+{
+  "name": "redstring",
+  "private": true,
+  "version": "0.1.0",
+  "workspaces": ["apps/*", "integration"],
+  "scripts": {
+    "dev": "bash scripts/dev.sh",
+    "server": "bun --watch apps/server/src/index.ts",
+    "web": "cd apps/web && bun run dev",
+    "build": "cd apps/web && bun run build",
+    "start": "bun run build && bun apps/server/src/index.ts",
+    "test": "bun test apps/server",
+    "docs": "bun demo-docs/generate.ts",
+    "manifest": "bun integration/build-manifest.ts",
+    "validate": "bun integration/validate.ts integration/voiceos.integration.json",
+    "verify": "bun integration/verify.ts",
+    "replay": "bun scripts/replay.ts",
+    "reset": "curl -s -X POST http://localhost:8787/api/reset/calder"
+  },
+  "devDependencies": {
+    "exceljs": "^4.4.0"
+  }
+}

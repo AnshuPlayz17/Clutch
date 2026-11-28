@@ -1,0 +1,769 @@
+{
+  "schemaVersion": 1,
+  "id": "dev.redstring.board",
+  "version": "0.1.0",
+  "name": "RedString",
+  "summary": "Point at evidence in any app and say how it connects. RedString reads your Agent requests to match names on your case board.",
+  "description": "RedString turns what you point at and say into a sourced investigation board: entities, relationships, evidence quotes and automatic pattern alerts.\n\n**What it listens for.** Hooks read your Agent Mode requests and the name of the frontmost app, only to resolve names and pronouns against the current case and to log each capture on the board. Nothing is sent anywhere except your own RedString server.",
+  "icon": "icon.svg",
+  "homepage": "https://github.com/AnshuPlayz17/Clutch",
+  "categories": [
+    "investigation",
+    "research",
+    "productivity"
+  ],
+  "publisher": {
+    "id": "dev.redstring",
+    "name": "RedString"
+  },
+  "runtime": {
+    "kind": "local-mcp",
+    "command": "bun",
+    "args": [
+      "server.ts"
+    ]
+  },
+  "auth": {
+    "kind": "none"
+  },
+  "preferences": [
+    {
+      "name": "REDSTRING_API_URL",
+      "title": "RedString server URL",
+      "description": "Where the RedString backend runs, e.g. http://localhost:8787",
+      "type": "text",
+      "default": "http://localhost:8787"
+    },
+    {
+      "name": "REDSTRING_CASE_ID",
+      "title": "Active case",
+      "description": "Case ID shown in the RedString web app top bar",
+      "type": "text",
+      "default": "calder"
+    },
+    {
+      "name": "REDSTRING_PUBLIC_URL",
+      "title": "Public https URL (optional)",
+      "description": "Tunnel or deployed https URL of the RedString server. Used for the case-brief link you can share.",
+      "type": "text",
+      "placeholder": "https://your-tunnel.trycloudflare.com"
+    }
+  ],
+  "permissions": [
+    {
+      "kind": "network",
+      "domains": [
+        "localhost",
+        "127.0.0.1"
+      ]
+    },
+    {
+      "kind": "background"
+    },
+    {
+      "kind": "notify"
+    },
+    {
+      "kind": "transcript",
+      "scope": "agent"
+    }
+  ],
+  "hooks": {
+    "transcript": {},
+    "preToolUse": {
+      "scope": "own"
+    },
+    "turnComplete": {}
+  },
+  "tools": [
+    {
+      "name": "connect_entities",
+      "title": "Add a string",
+      "description": "Record a relationship between two people, companies, accounts or other entities on the RedString case board, with the on-screen evidence. Creates either entity if it is not on the board yet. Use when the user points at something and says how it relates to something else, e.g. 'Larkspur's sole director, Marcus Hale', 'Calder paid them 240k for advisory', 'he's Calder's CFO', 'this account belongs to Hale', 'same address as Pembrook', 'mark that as suspected'. Prefer names already on the board (provided in context).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "description": "The actor: payer, owner, director, officer, employee, or account holder. Use the exact name already on the board when it refers to the same entity."
+          },
+          "from_type": {
+            "type": "string",
+            "enum": [
+              "person",
+              "company",
+              "account",
+              "address",
+              "phone",
+              "email",
+              "domain",
+              "vehicle",
+              "event",
+              "document",
+              "other"
+            ],
+            "description": "Type of the 'from' entity."
+          },
+          "to": {
+            "type": "string",
+            "description": "The target: payee, company owned or managed, employer, or the shared address/phone/email."
+          },
+          "to_type": {
+            "type": "string",
+            "enum": [
+              "person",
+              "company",
+              "account",
+              "address",
+              "phone",
+              "email",
+              "domain",
+              "vehicle",
+              "event",
+              "document",
+              "other"
+            ],
+            "description": "Type of the 'to' entity."
+          },
+          "relation": {
+            "type": "string",
+            "enum": [
+              "paid",
+              "director_of",
+              "owner_of",
+              "beneficial_owner_of",
+              "shareholder_of",
+              "officer_of",
+              "employee_of",
+              "registered_at",
+              "uses_phone",
+              "uses_email",
+              "family_of",
+              "associate_of",
+              "communicated_with",
+              "same_as",
+              "other"
+            ],
+            "description": "Relationship from 'from' to 'to'. Use officer_of for executive roles like CFO or CEO, and put the role in relation_label."
+          },
+          "relation_label": {
+            "type": "string",
+            "description": "Short human label for the relationship in the user's words, e.g. 'sole director', 'CFO', 'advisory fee', 'paid'. Always provide one."
+          },
+          "amount": {
+            "type": "number",
+            "description": "For 'paid': the amount as a plain number, e.g. 240000. Read it from the screen when visible."
+          },
+          "currency": {
+            "type": "string",
+            "description": "ISO currency code if visible, e.g. USD, CAD. Default USD."
+          },
+          "date": {
+            "type": "string",
+            "description": "Date of the event in YYYY-MM-DD, read from the screen when visible."
+          },
+          "confidence": {
+            "type": "string",
+            "enum": [
+              "confirmed",
+              "suspected"
+            ],
+            "description": "'suspected' if the user expresses doubt ('I think', 'maybe', 'not sure', 'mark it suspected'), otherwise 'confirmed'."
+          },
+          "quote": {
+            "type": "string",
+            "description": "Copy VERBATIM the text visible in the screen region the user pointed at or selected that supports this (max 300 characters). Do not paraphrase. Leave empty if no supporting text is visible."
+          },
+          "source_title": {
+            "type": "string",
+            "description": "Title of the document, file, browser tab, spreadsheet or email subject visible on screen, e.g. 'Registry_Larkspur_Holdings.pdf'."
+          },
+          "source_app": {
+            "type": "string",
+            "description": "Name of the app the evidence is in, e.g. Preview, Excel, Mail, Chrome."
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "relation",
+          "relation_label",
+          "confidence"
+        ]
+      },
+      "confirmation": {
+        "schemaVersion": 1,
+        "root": {
+          "type": "card",
+          "title": "Add string",
+          "children": [
+            {
+              "type": "text",
+              "text": "{{from}} → {{relation_label}} → {{to}}",
+              "variant": "title"
+            },
+            {
+              "type": "select",
+              "bind": "{{confidence}}",
+              "label": "Confidence",
+              "options": [
+                {
+                  "label": "Confirmed",
+                  "value": "confirmed"
+                },
+                {
+                  "label": "Suspected",
+                  "value": "suspected"
+                }
+              ]
+            },
+            {
+              "type": "textField",
+              "bind": "{{quote}}",
+              "label": "Evidence",
+              "multiline": true,
+              "placeholder": "Quote from screen"
+            },
+            {
+              "type": "text",
+              "text": "Source: {{source_title}}",
+              "variant": "caption",
+              "color": "muted",
+              "visibleIf": "{{source_title}}"
+            },
+            {
+              "type": "text",
+              "text": "Amount: {{amount}} {{currency}}",
+              "variant": "caption",
+              "color": "muted",
+              "visibleIf": "{{amount}}"
+            },
+            {
+              "type": "text",
+              "text": "Date: {{date}}",
+              "variant": "caption",
+              "color": "muted",
+              "visibleIf": "{{date}}"
+            }
+          ],
+          "footer": [
+            {
+              "type": "actions",
+              "items": [
+                {
+                  "label": "Cancel",
+                  "role": "cancel"
+                },
+                {
+                  "label": "Add string",
+                  "role": "confirm",
+                  "color": "accent"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "pin_entity",
+      "title": "Pin an entity",
+      "description": "Pin a person, company, account, address, phone, email or other entity to the RedString case board with on-screen evidence. Use when the user points at something and says 'pin this', 'add this person', 'note this company', 'this is the auditor', 'keep an eye on this account'. If the user also says how it relates to something, use connect_entities instead.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Name of the entity, copied from the screen region the user pointed at when visible. Use the exact name already on the board if it is the same entity."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "person",
+              "company",
+              "account",
+              "address",
+              "phone",
+              "email",
+              "domain",
+              "vehicle",
+              "event",
+              "document",
+              "other"
+            ],
+            "description": "What kind of entity this is."
+          },
+          "role": {
+            "type": "string",
+            "description": "Short role if the user states one, e.g. 'auditor', 'AP manager'."
+          },
+          "details": {
+            "type": "string",
+            "description": "Identifiers visible on screen, e.g. registration number, account number, address."
+          },
+          "quote": {
+            "type": "string",
+            "description": "Copy VERBATIM the text visible in the screen region the user pointed at or selected that supports this (max 300 characters). Do not paraphrase. Leave empty if no supporting text is visible."
+          },
+          "source_title": {
+            "type": "string",
+            "description": "Title of the document, file, browser tab, spreadsheet or email subject visible on screen, e.g. 'Registry_Larkspur_Holdings.pdf'."
+          },
+          "source_app": {
+            "type": "string",
+            "description": "Name of the app the evidence is in, e.g. Preview, Excel, Mail, Chrome."
+          }
+        },
+        "required": [
+          "name",
+          "type"
+        ]
+      },
+      "confirmation": {
+        "schemaVersion": 1,
+        "root": {
+          "type": "card",
+          "title": "Pin to board",
+          "children": [
+            {
+              "type": "textField",
+              "bind": "{{name}}",
+              "label": "Name",
+              "required": true
+            },
+            {
+              "type": "select",
+              "bind": "{{type}}",
+              "label": "Type",
+              "options": [
+                {
+                  "label": "Person",
+                  "value": "person"
+                },
+                {
+                  "label": "Company",
+                  "value": "company"
+                },
+                {
+                  "label": "Account",
+                  "value": "account"
+                },
+                {
+                  "label": "Address",
+                  "value": "address"
+                },
+                {
+                  "label": "Phone",
+                  "value": "phone"
+                },
+                {
+                  "label": "Email",
+                  "value": "email"
+                },
+                {
+                  "label": "Domain",
+                  "value": "domain"
+                },
+                {
+                  "label": "Vehicle",
+                  "value": "vehicle"
+                },
+                {
+                  "label": "Event",
+                  "value": "event"
+                },
+                {
+                  "label": "Document",
+                  "value": "document"
+                },
+                {
+                  "label": "Other",
+                  "value": "other"
+                }
+              ]
+            },
+            {
+              "type": "textField",
+              "bind": "{{quote}}",
+              "label": "Evidence",
+              "multiline": true,
+              "placeholder": "Quote from screen"
+            }
+          ],
+          "footer": [
+            {
+              "type": "actions",
+              "items": [
+                {
+                  "label": "Cancel",
+                  "role": "cancel"
+                },
+                {
+                  "label": "Pin it",
+                  "role": "confirm",
+                  "color": "accent"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "trace_connection",
+      "title": "Trace a connection",
+      "description": "Find how two entities on the RedString board are connected and highlight the path on the board. Use when the user asks 'how is X connected to Y', 'what links her to Hale', 'trace this to Calder', 'is there a path between…'. The user may point at one of the names on screen.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "description": "Name of the first entity. Use the exact name already on the board; it may be a name the user pointed at on screen."
+          },
+          "to": {
+            "type": "string",
+            "description": "Name of the second entity. Use the exact name already on the board."
+          },
+          "max_hops": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 6,
+            "description": "Longest path to consider, 1–6. Default 4."
+          }
+        },
+        "required": [
+          "from",
+          "to"
+        ]
+      }
+    },
+    {
+      "name": "flag_hunch",
+      "title": "Flag a hunch",
+      "description": "Attach a hunch or open question to an entity or relationship on the RedString board. Use when the user says 'something's off about this', 'flag this', 'check whether…', 'I bet this is a shell', 'follow up on…'.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "target": {
+            "type": "string",
+            "description": "Name of the entity the hunch is about. Use the exact name already on the board."
+          },
+          "note": {
+            "type": "string",
+            "description": "The hunch or open question in the user's words, cleaned up into one or two sentences."
+          },
+          "quote": {
+            "type": "string",
+            "description": "Copy VERBATIM the text visible in the screen region the user pointed at or selected that supports this (max 300 characters). Do not paraphrase. Leave empty if no supporting text is visible."
+          },
+          "source_title": {
+            "type": "string",
+            "description": "Title of the document, file, browser tab, spreadsheet or email subject visible on screen, e.g. 'Registry_Larkspur_Holdings.pdf'."
+          }
+        },
+        "required": [
+          "target",
+          "note"
+        ]
+      },
+      "confirmation": {
+        "schemaVersion": 1,
+        "root": {
+          "type": "card",
+          "title": "Flag hunch",
+          "children": [
+            {
+              "type": "text",
+              "text": "On {{target}}",
+              "variant": "subtitle"
+            },
+            {
+              "type": "textField",
+              "bind": "{{note}}",
+              "label": "Hunch",
+              "multiline": true,
+              "required": true
+            }
+          ],
+          "footer": [
+            {
+              "type": "actions",
+              "items": [
+                {
+                  "label": "Cancel",
+                  "role": "cancel"
+                },
+                {
+                  "label": "Add hunch",
+                  "role": "confirm",
+                  "color": "accent"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "merge_entities",
+      "title": "Merge entries",
+      "description": "Merge two entries on the RedString board that are the same real-world entity. Use when the user says 'that's the same person as…', 'M. Hale is Marcus Hale', 'merge these', 'same company'.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "keep": {
+            "type": "string",
+            "description": "Name of the entry to keep (usually the fuller, more official name). Use the exact name on the board."
+          },
+          "merge": {
+            "type": "string",
+            "description": "Name of the entry to merge away into the kept one. Use the exact name on the board."
+          },
+          "quote": {
+            "type": "string",
+            "description": "Copy VERBATIM the text visible in the screen region the user pointed at or selected that supports this (max 300 characters). Do not paraphrase. Leave empty if no supporting text is visible."
+          },
+          "source_title": {
+            "type": "string",
+            "description": "Title of the document, file, browser tab, spreadsheet or email subject visible on screen, e.g. 'Registry_Larkspur_Holdings.pdf'."
+          }
+        },
+        "required": [
+          "keep",
+          "merge"
+        ]
+      },
+      "confirmation": {
+        "schemaVersion": 1,
+        "root": {
+          "type": "card",
+          "title": "Merge entries",
+          "children": [
+            {
+              "type": "text",
+              "text": "Merge {{merge}} into {{keep}}",
+              "variant": "title"
+            },
+            {
+              "type": "text",
+              "text": "{{merge}} disappears from the board; its strings and evidence move to {{keep}}.",
+              "variant": "caption",
+              "color": "muted"
+            },
+            {
+              "type": "textField",
+              "bind": "{{keep}}",
+              "label": "Keep"
+            },
+            {
+              "type": "textField",
+              "bind": "{{merge}}",
+              "label": "Merge away"
+            }
+          ],
+          "footer": [
+            {
+              "type": "actions",
+              "items": [
+                {
+                  "label": "Cancel",
+                  "role": "cancel"
+                },
+                {
+                  "label": "Merge entries",
+                  "role": "confirm",
+                  "color": "accent"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "focus_board",
+      "title": "Focus the board",
+      "description": "Change what the RedString board shows. Use when the user says 'show me everything around Hale', 'zoom to Larkspur', 'show the whole board', 'show only suspected strings', 'show the money'.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "entity": {
+            "type": "string",
+            "description": "Name of the entity to centre the board on. Leave empty to keep the whole board."
+          },
+          "filter": {
+            "type": "string",
+            "enum": [
+              "all",
+              "money",
+              "control",
+              "suspected",
+              "alerts"
+            ],
+            "description": "Which strings to show: 'all', 'money' (payments), 'control' (directors, owners, officers), 'suspected', or 'alerts'. Default all."
+          },
+          "depth": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 3,
+            "description": "How many hops around the entity to show, 1–3. Default 1."
+          }
+        }
+      }
+    },
+    {
+      "name": "case_status",
+      "title": "Case status",
+      "description": "Summarise the current RedString case. Use when the user asks 'where are we', 'case status', 'what do we have so far', 'any alerts'.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "undo_last_capture",
+      "title": "Undo last capture",
+      "description": "Remove the most recent string, pin, flag or merge from the RedString board. Use when the user says 'undo that', 'scratch that', 'remove the last one', 'that was wrong'.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "description": {
+            "type": "string",
+            "description": "One line saying what will be removed, e.g. 'Remove string: Calder Freight Inc paid $240,000 to Larkspur Holdings Ltd'. Copy the 'Last capture' line from the RedString context when it is provided."
+          },
+          "capture_id": {
+            "type": "string",
+            "description": "Internal id of a specific capture to remove. Leave empty to remove the most recent one."
+          }
+        },
+        "required": [
+          "description"
+        ]
+      },
+      "confirmation": {
+        "schemaVersion": 1,
+        "root": {
+          "type": "card",
+          "title": "Undo capture",
+          "children": [
+            {
+              "type": "text",
+              "text": "{{description}}",
+              "variant": "title"
+            },
+            {
+              "type": "text",
+              "text": "This removes it from the board and re-checks the alerts.",
+              "variant": "caption",
+              "color": "muted"
+            }
+          ],
+          "footer": [
+            {
+              "type": "actions",
+              "items": [
+                {
+                  "label": "Cancel",
+                  "role": "cancel"
+                },
+                {
+                  "label": "Remove",
+                  "role": "confirm",
+                  "color": "accent"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "generate_case_brief",
+      "title": "Write case brief",
+      "description": "Write a case brief from the RedString board: evidence chain for each alert, all sourced relationships, open hunches and a source index. Use when the user says 'write up the case', 'make a brief', 'summarise this for my manager', 'export the case'.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "execution": {
+        "mode": "background",
+        "estimatedDurationMs": 15000
+      }
+    }
+  ],
+  "intents": [
+    {
+      "name": "trace_two",
+      "tool": "trace_connection",
+      "description": "Trace the path between two named entities already on the RedString board. Not for adding information.",
+      "utterances": {
+        "en": [
+          "how is {from} connected to {to}",
+          "what links {from} to {to}",
+          "trace {from} to {to}"
+        ]
+      },
+      "slots": {
+        "from": {
+          "type": "enum",
+          "valuesFrom": "tool",
+          "required": true
+        },
+        "to": {
+          "type": "enum",
+          "valuesFrom": "tool",
+          "required": true
+        }
+      },
+      "response": {
+        "en": "Tracing {from} to {to}."
+      }
+    },
+    {
+      "name": "status",
+      "tool": "case_status",
+      "description": "Summarise the active RedString case.",
+      "utterances": {
+        "en": [
+          "case status",
+          "where are we on the case",
+          "any alerts"
+        ]
+      },
+      "response": {
+        "en": "Here's the case."
+      }
+    },
+    {
+      "name": "show_all",
+      "tool": "focus_board",
+      "fixedArgs": {
+        "filter": "all"
+      },
+      "description": "Show the whole RedString board.",
+      "utterances": {
+        "en": [
+          "show the whole board",
+          "zoom out on the board"
+        ]
+      },
+      "response": {
+        "en": "Showing the whole board."
+      }
+    }
+  ],
+  "asr": {
+    "vocabulary": [
+      "RedString",
+      "Larkspur Holdings",
+      "Calder Freight",
+      "Marcus Hale",
+      "beneficial owner",
+      "nominee director",
+      "UBO",
+      "Orrin and Vale",
+      "Pembrook Consulting",
+      "self-dealing"
+    ]
+  }
+}

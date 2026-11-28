@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "description": "Development-only sample inputs used by bun verify.ts and the VoiceOS Integration Studio preview. Read-only tools only: these really run against your active case, so nothing here writes to the board.",
+  "tools": {
+    "case_status": { "args": {}, "expectedGlanceBlocks": 3 },
+    "trace_connection": { "args": { "from": "Dana Ruiz", "to": "Pembrook Consulting Ltd" }, "expectedGlanceBlocks": 1 },
+    "focus_board": { "args": { "filter": "all" }, "expectedGlanceBlocks": 1 }
+  }
+}
