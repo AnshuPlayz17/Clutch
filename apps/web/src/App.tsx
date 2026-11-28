@@ -8,6 +8,9 @@ import { CommandPalette } from './panels/CommandPalette';
 import { EvidenceDrawer } from './panels/EvidenceDrawer';
 import { SourcesRail } from './panels/SourcesRail';
 import { TopBar } from './panels/TopBar';
+import { installTextures } from './board/textures';
+
+installTextures();
 
 function Toast() {
   const toast = useBoard((s) => s.toast), set = useBoard((s) => s.set);
@@ -18,6 +21,8 @@ function Toast() {
 
 export default function App() {
   const loaded = useBoard((s) => s.loaded);
+  const active = useBoard((s) => s.alerts.find((a) => a.id === s.activeAlertId));
+  const roomMode = active ? (active.severity === 'high' ? 'alert' : 'amber') : 'off';
   useEffect(() => connect(), []);
   useEffect(() => {
     // ⇧⌥R — BACKUP ONLY: replays the scripted demo captures through the same backend API. Clearly labelled on screen.
@@ -44,6 +49,8 @@ export default function App() {
       <CaptureTicker />
       <CommandPalette />
       <Toast />
+      <div className="room-tint" data-mode={roomMode} aria-hidden="true" />
+      <div className="grain" aria-hidden="true" />
     </div>
   );
 }
